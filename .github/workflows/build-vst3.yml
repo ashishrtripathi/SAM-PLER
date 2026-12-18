@@ -1,0 +1,40 @@
+name: Build SAM-PLER VST3
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'vst3/**' ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build VST3 + Standalone
+        run: |
+          cmake -S vst3 -B vst3/build -G "Visual Studio 17 2022" -A x64
+          cmake --build vst3/build --config Release --target SAM_PLER_VST3 SAM_PLER_Standalone --parallel
+      - name: Upload Windows VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAM-PLER-Windows-VST3
+          path: |
+            vst3/build/SAM_PLER_artefacts/Release/VST3/SAM-PLER.vst3
+            vst3/build/SAM_PLER_artefacts/Release/Standalone/SAM-PLER.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build VST3 + AU + Standalone
+        run: |
+          cmake -S vst3 -B vst3/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build vst3/build --config Release --target SAM_PLER_VST3 SAM_PLER_Standalone --parallel
+      - name: Upload macOS VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAM-PLER-macOS-VST3
+          path: |
+            vst3/build/SAM_PLER_artefacts/Release/VST3/SAM-PLER.vst3
+            vst3/build/SAM_PLER_artefacts/Release/Standalone/SAM-PLER.app

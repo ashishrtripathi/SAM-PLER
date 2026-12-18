@@ -47,3 +47,13 @@ python engine.py run-all \
 # Generate a pre-loaded 16-Pad MPC Studio for this project
 python build_mpc_studio.py --project projects/my-beat
 ```
+
+### 3. Build the Native VST3 + Standalone Plugin (JUCE 8 / C++20)
+Includes 16 hardware-style MPC pads, MIDI C1–D#2 pad triggering, OS drag-and-drop MP3/WAV loading, onset-flux 8-stab extraction, DAW-automatable Stab HPF/LPF/Level/Room/Choke knobs, DAW BPM sync, 16-step grid editor, live quantized pad recording, and full DAW project state save/recall.
+
+```powershell
+# Windows (Visual Studio 2022 C++ Build Tools)
+cd vst3
+.\build.ps1                     # Builds SAM-PLER.vst3 and SAM-PLER.exe
+.\build.ps1 -InstallSystemVST3  # Also copies SAM-PLER.vst3 into C:\Program Files\Common Files\VST3
+```
