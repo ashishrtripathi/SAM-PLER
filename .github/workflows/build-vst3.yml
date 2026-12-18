@@ -3,7 +3,7 @@ name: Build SAM-PLER VST3
 on:
   push:
     branches: [ main ]
-    paths: [ 'vst3/**' ]
+    paths: [ 'vst3/**', '.github/workflows/build-vst3.yml' ]
   workflow_dispatch:
 
 jobs:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure & Build VST3 + Standalone
         run: |
-          cmake -S vst3 -B vst3/build -G "Visual Studio 17 2022" -A x64
+          cmake -S vst3 -B vst3/build -A x64
           cmake --build vst3/build --config Release --target SAM_PLER_VST3 SAM_PLER_Standalone --parallel
       - name: Upload Windows VST3 Artifact
         uses: actions/upload-artifact@v4
