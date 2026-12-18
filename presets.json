@@ -1,0 +1,329 @@
+{
+  "version": "1.2",
+  "default_preset": "harp_jazz_soul_boombap",
+  "presets": {
+    "premier_fusion_stabs_boombap": {
+      "label": "DJ Premier Style: 70s Jazz-Fusion + Cinematic Stabs",
+      "description": "Inspired by Gang Starr 'Mass Appeal' & DJ Premier 'Classic': sparse late-70s jazz-fusion guitar/Rhodes main chops intermingled pad-by-pad with sharp vintage brass/harp stabs, signature boom-bap drums, and classic DJ scratches.",
+      "bpm": 86,
+      "key": "G",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "crisp 1990s New York boom bap live drum break, heavy punchy kick, cracking dry snare, shuffling vinyl hi-hat, warm analog tape"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1979 sparse jazz-fusion instrumental, moody solo electric jazz guitar riff with warm Rhodes chords and walking bass, open space in the mix, vintage analog vinyl warmth, 86 BPM"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1974 cinematic funk-soul blaxploitation film score, dramatic minor-key brass horn stabs, sharp concert harp plucks, tense vintage orchestral hits, warm vinyl recording, 86 BPM"
+        }
+      },
+      "dsp": {
+        "chop_bars": 2,
+        "num_slices": 16,
+        "pitch_semitones": -1.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        "hook_pattern": [1, 2, 1, 2, 5, 6, 9, 10, 1, 2, 3, 4, 13, 14, 11, 12],
+        "bass_lowpass_hz": 140,
+        "bass_saturation": 2.4,
+        "drum_style": "boom_bap",
+        "swing": 0.14,
+        "scratches_enabled": true,
+        "drum_fills_enabled": true,
+        "drum_rests_enabled": true,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "breakdown", "bars": 4},
+          {"section": "hook", "bars": 8},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    },
+    "harp_jazz_soul_boombap": {
+      "label": "1969 Harp Jazz Intro + 70s Soul Boom Bap",
+      "description": "Classic Vibe Sampling 3-minute template: 1969 concert harp jazz trio intro dropping into pitched 1974 Detroit soul chops, Pete Rock filtered bass, signature boom-bap drums with 8 varied fills + drum rests, and sample-based DJ turntable scratches.",
+      "bpm": 82,
+      "key": "F",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "dusty vintage hip hop drum break, live drummer, warm tape saturation, crisp snare, tight kick, dry room acoustics, 1970s soul breakbeat feel"
+        },
+        "percussion": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "optional": true,
+          "prompt": "vintage rimshot kit and light hand percussion, dusty vinyl texture, sparse groove, 1970s studio room"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": false,
+          "vocal_gender": "male",
+          "prompt": "Detroit soul ballad, 1974, warm vintage analog tape, expressive male falsetto vocals, lush string section, mellow Rhodes piano, soulful backing harmonies, slow emotional groove around 82 BPM"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "harp jazz, 1969, warm vintage analog vinyl recording, solo concert harp playing lush dreamy jazz chords and cascading arpeggios, upright double bass, soft brush drums, smoky late-night jazz quartet feel, instrumental, 82 BPM"
+        },
+        "vocals": {
+          "tool": "create_song",
+          "optional": true,
+          "prompt_template": "hip hop rap vocals at {target_bpm} BPM in {target_key}, calm confident low male voice, poetic pocket flow over minimal sparse beat"
+        }
+      },
+      "dsp": {
+        "chop_bars": 2,
+        "num_slices": 16,
+        "pitch_semitones": 3.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        "hook_pattern": [1, 2, 1, 2, 5, 6, 9, 10, 1, 2, 3, 4, 13, 14, 11, 12],
+        "bass_lowpass_hz": 140,
+        "bass_saturation": 2.4,
+        "drum_style": "boom_bap",
+        "swing": 0.14,
+        "scratches_enabled": true,
+        "drum_fills_enabled": true,
+        "drum_rests_enabled": true,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "breakdown", "bars": 4},
+          {"section": "hook", "bars": 8},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    },
+    "piano_jazz_soul_boombap": {
+      "label": "Piano Jazz Intro + 70s Soul Boom Bap",
+      "description": "Classic Vibe Sampling template: warm 1969 piano jazz trio intro dropping into pitched 1974 Detroit soul chops, Pete Rock filtered bass, and Marley Marl dusty boom-bap drums.",
+      "bpm": 82,
+      "key": "F",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "dusty vintage hip hop drum break, live drummer, warm tape saturation, crisp snare, tight kick, dry room acoustics, 1970s soul breakbeat feel"
+        },
+        "percussion": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "optional": true,
+          "prompt": "vintage rimshot kit and light hand percussion, dusty vinyl texture, sparse groove, 1970s studio room"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": false,
+          "vocal_gender": "male",
+          "prompt": "Detroit soul ballad, 1974, warm vintage analog tape, expressive male falsetto vocals, lush string section, mellow Rhodes piano, soulful backing harmonies, slow emotional groove around 82 BPM"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "piano jazz trio, 1969, smoky late-night jazz club recording, warm grand acoustic piano chords and lyrical melody, upright double bass, soft brush drums, vintage analog vinyl warmth"
+        },
+        "vocals": {
+          "tool": "create_song",
+          "optional": true,
+          "prompt_template": "hip hop rap vocals at {target_bpm} BPM in {target_key}, calm confident low male voice, poetic pocket flow over minimal sparse beat"
+        }
+      },
+      "dsp": {
+        "chop_bars": 2,
+        "num_slices": 16,
+        "pitch_semitones": 3.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        "hook_pattern": [1, 2, 1, 2, 5, 6, 9, 10, 1, 2, 3, 4, 13, 14, 11, 12],
+        "bass_lowpass_hz": 140,
+        "bass_saturation": 2.4,
+        "drum_style": "boom_bap",
+        "swing": 0.14,
+        "scratches_enabled": true,
+        "drum_fills_enabled": true,
+        "drum_rests_enabled": true,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "verse", "bars": 16},
+          {"section": "hook", "bars": 8},
+          {"section": "breakdown", "bars": 4},
+          {"section": "hook", "bars": 8},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    },
+    "kungfu_ny_boombap": {
+      "label": "1974 Kung Fu Piano + NY Boom Bap",
+      "description": "Gritty Havoc / DJ Premier / Pete Rock inspired boom bap: 1974 kung fu film soundtrack piano slowed like 45 at 33 RPM, dusty funk break, dark bass.",
+      "bpm": 88,
+      "key": "C",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "raw 1970s funk drum break, heavy punchy kick, cracking snare, dusty mono tape vibe"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1974 Hong Kong kung fu film soundtrack, moody cinematic minor piano chords, dramatic suspenseful strings, vintage analog film score"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1970s Italian crime thriller film score, moody dark upright bass and sparse eerie keys, cinematic vintage tape"
+        }
+      },
+      "dsp": {
+        "chop_bars": 4,
+        "num_slices": 16,
+        "pitch_semitones": -4.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 1, 2, 5, 6, 9, 10, 11, 12, 13, 14, 7, 8],
+        "hook_pattern": [9, 10, 9, 10, 13, 14, 15, 16, 5, 6, 7, 8, 1, 2, 3, 4],
+        "bass_lowpass_hz": 130,
+        "bass_saturation": 3.0,
+        "drum_style": "boom_bap",
+        "swing": 0.16,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 4},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 4},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    },
+    "horror_musicbox_trap": {
+      "label": "Italian Horror Music Box + Dark Trap",
+      "description": "DJ Paul / Metro Boomin style dark trap built from an Italian horror music box chopped into 16 notes, dark choir intro, and crisp programmed trap drums.",
+      "bpm": 136,
+      "key": "D",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "hard-hitting dark trap drum machine loop, punchy 808 kick, sharp clap, crisp rapid hi-hats, clean modern mix"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1970s Italian horror film music box melody, eerie celesta and delicate bells in D minor, spooky vintage analog tape resonance"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "haunting monastery choir singing dark minor sustained chords in a cavernous stone cathedral, cinematic atmospheric tension"
+        }
+      },
+      "dsp": {
+        "chop_bars": 2,
+        "num_slices": 16,
+        "pitch_semitones": -2.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 1, 2, 5, 6, 9, 10, 11, 12, 9, 10, 15, 16],
+        "hook_pattern": [1, 5, 2, 6, 3, 7, 4, 8, 9, 13, 10, 14, 11, 15, 12, 16],
+        "bass_lowpass_hz": 120,
+        "bass_saturation": 2.8,
+        "drum_style": "trap",
+        "swing": 0.04,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 8},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 8},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    },
+    "latin_boogaloo_hiphop": {
+      "label": "Latin Boogaloo + Boom Bap",
+      "description": "Beatnuts / DJ Muggs inspired Latin boogaloo hip hop with vibrant piano montuno, brass hits, and funky Latin drum breaks.",
+      "bpm": 92,
+      "key": "G",
+      "key_mode": "minor",
+      "mozart_prompts": {
+        "drums": {
+          "tool": "create_stem",
+          "instrument": "drums",
+          "bars": 8,
+          "prompt": "1968 Latin boogaloo drum break with timbales, congas, cowbell, and funky snare groove, warm vintage vinyl recording"
+        },
+        "main_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "1968 New York Latin boogaloo band, driving piano montuno, punchy brass horn stabs, funky upright bass, vintage analog studio warmth"
+        },
+        "intro_sample": {
+          "tool": "create_song",
+          "instrumental": true,
+          "prompt": "smoky late 1960s Latin jazz piano solo intro with warm chords and light congas, vintage vinyl texture"
+        }
+      },
+      "dsp": {
+        "chop_bars": 2,
+        "num_slices": 16,
+        "pitch_semitones": 2.0,
+        "pitch_mode": "tape",
+        "verse_pattern": [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 13, 14, 15, 16],
+        "hook_pattern": [9, 10, 11, 12, 9, 10, 13, 14, 5, 6, 7, 8, 15, 16, 1, 2],
+        "bass_lowpass_hz": 145,
+        "bass_saturation": 2.2,
+        "drum_style": "boogaloo",
+        "swing": 0.12,
+        "intro_bars": 4,
+        "intro_next_room_chops": true,
+        "arrangement": [
+          {"section": "intro", "bars": 4},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 4},
+          {"section": "verse", "bars": 8},
+          {"section": "hook", "bars": 4},
+          {"section": "outro", "bars": 4}
+        ]
+      }
+    }
+  }
+}
