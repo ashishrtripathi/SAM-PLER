@@ -1,4 +1,4 @@
-__pycache__/
+﻿__pycache__/
 *.pyc
 projects/
 drum-kits/
@@ -8,6 +8,5 @@ scratch-vocals/
 *.flac
 *.m4a
 desk.html
-mpc_studio.html
 .DS_Store
 Thumbs.db
