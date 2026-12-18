@@ -48,8 +48,13 @@ python engine.py run-all \
 python build_mpc_studio.py --project projects/my-beat
 ```
 
-### 3. Build the Native VST3 + Standalone Plugin (JUCE 8 / C++20)
-Includes 16 hardware-style MPC pads, MIDI C1–D#2 pad triggering, OS drag-and-drop MP3/WAV loading, onset-flux 8-stab extraction, DAW-automatable Stab HPF/LPF/Level/Room/Choke knobs, DAW BPM sync, 16-step grid editor, live quantized pad recording, and full DAW project state save/recall.
+### 3. Build the Native VST3 + Standalone Plugin v2.0 (JUCE 8 / C++20)
+Full MPC-style beat workstation inside your DAW or as a standalone desktop app:
+- **4 Drag-and-Drop Track Slots:** Sample A (16 chops), Sample B (8 onset-extracted stabs), Drum Track (auto-split into Kick/Snare/Hi-Hat/Clap one-shots + built-in Signature Boom-Bap Kit), and DJ Scratch Vocal (auto-cued to 12:00 + built-in `"Fshh-Ahhh"` battle vocal).
+- **Separate 16-Step Drum + DJ FX Sequencer:** Dedicated Kick, Snare, Hi-Hat, Clap, and DJ FX (`BABY`, `CHIRP`, `XFRM`, `CRAB`, `STOP`) lanes running independently from the 16-step Sample A+B Chop Grid.
+- **Automatic Rotating Drum Fills & Rests:** `Auto Fills` rotates 8 distinct boom-bap fills on bar 4 + a signature full-bar fill on bar 8, plus `Rests` toggle.
+- **Channel Mute Mixer & Real-Time Pete Rock Bass:** Dedicated `M SAMPLES`, `M BASS` (live 140 Hz filtered & tape-saturated bass from Sample A), `M DRUMS`, and `M DJ FX` mute buttons.
+- **16 MPC Pads + DAW Automation:** Click, keyboard (`1-4 · Q-R · A-F · Z-V`), or MIDI (`C1–D#2`) across 4 banks (`A+B MIX`, `ALL A`, `DRUMS`, `DJ FX`), live Stab HPF/LPF/Vol/Room/Choke knobs, DAW BPM sync, live quantized pad recording, and full project save/recall.
 
 ```powershell
 # Windows (Visual Studio 2022 C++ Build Tools)

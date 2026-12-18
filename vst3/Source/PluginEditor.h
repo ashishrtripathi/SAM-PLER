@@ -22,32 +22,52 @@ public:
 private:
     void timerCallback() override;
     void refreshPadLabels();
-    void refreshGridButtons();
-    void openFileChooser(bool isSongA);
+    void refreshSampleGrid();
+    void refreshDrumDjGrid();
+    void openFileChooser(int slotType); // 0=SongA, 1=SongB, 2=Drums, 3=ScratchVocal
 
     SamPlerAudioProcessor& proc;
     SamPlerAudioProcessor::PadToken selectedBrush { 'B', 0 };
     std::array<int, 16> padFlashTicks {};
 
+    // Transport & Global Toggles
     juce::TextButton playBtn { "PLAY" }, recBtn { "REC PADS" }, stopBtn { "STOP" };
-    juce::TextButton bankMixBtn { "A+B MIX" }, bankABtn { "ALL A (16)" }, bankBBtn { "STABS B" };
-    juce::TextButton loadABtn { "Load Song A" }, loadBBtn { "Load Song B" }, autoFlipBtn { "AUTO-FLIP" };
-    juce::TextButton clearGridBtn { "Clear" };
-    std::array<juce::TextButton, 4> secBtns;
-    std::array<juce::TextButton, 16> padBtns;
-    std::array<juce::TextButton, 16> stepBtns;
+    juce::ToggleButton chkHostSync { "DAW Sync" }, chkAutoFills { "Auto Fills" }, chkAutoRests { "Rests" };
 
-    juce::Slider sldBpm, sldHpf, sldLpf, sldLevel, sldRoom, sldChoke;
-    juce::Label lblHpf, lblLpf, lblLevel, lblRoom, lblChoke, lblBpm;
+    // 4-Slot Audio Loaders
+    juce::TextButton loadABtn { "Load Song A" }, loadBBtn { "Load Song B" };
+    juce::TextButton loadDrumsBtn { "Load Drum Track" }, loadVocalBtn { "Load DJ Vocal" };
     juce::Label lblStartA, lblPitchA, lblPitchB;
     juce::TextEditor txtStartA, txtPitchA, txtPitchB;
-    juce::ToggleButton chkHostSync { "DAW Sync" };
+
+    // 4 Bank Switchers + 16 MPC Pads
+    juce::TextButton bankMixBtn { "A+B MIX" }, bankABtn { "ALL A" }, bankDrumsBtn { "DRUMS" }, bankDjBtn { "DJ FX" };
+    std::array<juce::TextButton, 16> padBtns;
+
+    // Mute Mixer Strip (Samples / Bass / Drums / DJ FX)
+    juce::ToggleButton muteSamplesBtn { "M SAMPLES" }, muteBassBtn { "M BASS" }, muteDrumsBtn { "M DRUMS" }, muteDjBtn { "M DJ FX" };
+    juce::TextButton autoFlipBtn { "AUTO-FLIP SAMPLES" };
+
+    // Rotary Filter & Mix Knobs
+    juce::Slider sldBpm, sldHpf, sldLpf, sldLevel, sldRoom, sldChoke;
+    juce::Label lblBpm, lblHpf, lblLpf, lblLevel, lblRoom, lblChoke;
+
+    // Sample Chop Grid (16 steps)
+    std::array<juce::TextButton, 4> secBtns;
+    juce::TextButton clearSampleBtn { "Clear" };
+    std::array<juce::TextButton, 16> sampleStepBtns;
+
+    // Separate Drum + DJ FX Sequencer Grid (4 drum lanes + 1 DJ FX lane x 16 steps)
+    juce::TextButton boomBapBtn { "Boom Bap" }, clearDrumsBtn { "Clear Drums" };
+    std::array<std::array<juce::TextButton, 16>, 4> drumStepBtns;
+    std::array<juce::TextButton, 16> djStepBtns;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attBpm, attHpf, attLpf, attLevel, attRoom, attChoke;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attSync;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attSync, attAutoFills, attAutoRests;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attMuteSamples, attMuteBass, attMuteDrums, attMuteDj;
     std::unique_ptr<juce::FileChooser> fileChooser;
 
-    juce::Rectangle<int> dropZoneA, dropZoneB, lcdArea;
+    juce::Rectangle<int> dropZoneA, dropZoneB, dropZoneDrums, dropZoneVocal, lcdArea;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SamPlerAudioProcessorEditor)
 };
