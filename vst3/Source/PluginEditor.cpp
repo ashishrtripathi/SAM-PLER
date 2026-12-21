@@ -20,7 +20,7 @@ namespace
 SamPlerAudioProcessorEditor::SamPlerAudioProcessorEditor(SamPlerAudioProcessor& p)
     : AudioProcessorEditor(&p), proc(p)
 {
-    setSize(1120, 760);
+    setSize(1120, 792);
     setWantsKeyboardFocus(true);
 
     auto styleBtn = [](juce::TextButton& b, juce::Colour bg, juce::Colour txt = juce::Colours::white) {
@@ -43,7 +43,7 @@ SamPlerAudioProcessorEditor::SamPlerAudioProcessorEditor(SamPlerAudioProcessor& 
     for (auto* c : std::initializer_list<juce::Component*> {
         &playBtn, &recBtn, &stopBtn, &chkHostSync, &chkAutoFills, &chkAutoRests,
         &loadABtn, &loadBBtn, &loadDrumsBtn, &loadVocalBtn,
-        &bankMixBtn, &bankABtn, &bankDrumsBtn, &bankDjBtn,
+        &bankJamBtn, &bankMixBtn, &bankABtn, &bankDjBtn,
         &muteSamplesBtn, &muteBassBtn, &muteDrumsBtn, &muteDjBtn,
         &autoFlipBtn, &clearSampleBtn, &boomBapBtn, &clearDrumsBtn })
         addAndMakeVisible(c);
@@ -59,10 +59,10 @@ SamPlerAudioProcessorEditor::SamPlerAudioProcessorEditor(SamPlerAudioProcessor& 
     recBtn.onClick  = [this] { proc.setPlaying(!(proc.isSeqPlaying() && proc.isSeqRecording()), true); };
     stopBtn.onClick = [this] { proc.setPlaying(false, false); };
 
-    bankMixBtn.onClick   = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::MixAB); refreshPadLabels(); };
-    bankABtn.onClick     = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::AllA);  refreshPadLabels(); };
-    bankDrumsBtn.onClick = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::Drums); refreshPadLabels(); };
-    bankDjBtn.onClick    = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::DjFx);  refreshPadLabels(); };
+    bankJamBtn.onClick   = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::DrumsBassDj); refreshPadLabels(); };
+    bankMixBtn.onClick   = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::MixAB);       refreshPadLabels(); };
+    bankABtn.onClick     = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::AllA);        refreshPadLabels(); };
+    bankDjBtn.onClick    = [this] { proc.setBankMode(SamPlerAudioProcessor::BankMode::DjFx);        refreshPadLabels(); };
 
     loadABtn.onClick     = [this] { openFileChooser(0); };
     loadBBtn.onClick     = [this] { openFileChooser(1); };
@@ -129,6 +129,19 @@ SamPlerAudioProcessorEditor::SamPlerAudioProcessorEditor(SamPlerAudioProcessor& 
             };
             addAndMakeVisible(drumStepBtns[lane][s]);
         }
+    }
+
+    // 16-Step Playable Bass Lane right inside the Drum/Bass/DJ Sequencer!
+    for (int s = 0; s < 16; ++s)
+    {
+        bassStepBtns[s].onClick = [this, s] {
+            const bool rightClick = juce::ModifierKeys::getCurrentModifiers().isRightButtonDown();
+            proc.cycleBassGridStep(s, rightClick);
+            const int b = proc.getBassGridStep(s);
+            if (b > 0) proc.triggerPadFromUI({ 'S', b - 1 });
+            refreshDrumDjGrid();
+        };
+        addAndMakeVisible(bassStepBtns[s]);
     }
 
     // 16-Step Sequenced DJ FX Lane right inside the Drum Sequencer!
@@ -271,10 +284,10 @@ bool SamPlerAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
 void SamPlerAudioProcessorEditor::refreshPadLabels()
 {
     const auto mode = proc.getBankMode();
-    bankMixBtn.setColour(juce::TextButton::buttonColourId,   mode == SamPlerAudioProcessor::BankMode::MixAB ? kCyan  : juce::Colour(0xff232938));
-    bankABtn.setColour(juce::TextButton::buttonColourId,     mode == SamPlerAudioProcessor::BankMode::AllA  ? kAmber : juce::Colour(0xff232938));
-    bankDrumsBtn.setColour(juce::TextButton::buttonColourId, mode == SamPlerAudioProcessor::BankMode::Drums ? kRed   : juce::Colour(0xff232938));
-    bankDjBtn.setColour(juce::TextButton::buttonColourId,    mode == SamPlerAudioProcessor::BankMode::DjFx  ? kPink  : juce::Colour(0xff232938));
+    bankJamBtn.setColour(juce::TextButton::buttonColourId, mode == SamPlerAudioProcessor::BankMode::DrumsBassDj ? kGreen : juce::Colour(0xff232938));
+    bankMixBtn.setColour(juce::TextButton::buttonColourId, mode == SamPlerAudioProcessor::BankMode::MixAB       ? kCyan  : juce::Colour(0xff232938));
+    bankABtn.setColour(juce::TextButton::buttonColourId,   mode == SamPlerAudioProcessor::BankMode::AllA        ? kAmber : juce::Colour(0xff232938));
+    bankDjBtn.setColour(juce::TextButton::buttonColourId,  mode == SamPlerAudioProcessor::BankMode::DjFx        ? kPink  : juce::Colour(0xff232938));
 
     for (int i = 0; i < 16; ++i)
     {
@@ -285,6 +298,7 @@ void SamPlerAudioProcessorEditor::refreshPadLabels()
         if (tok.bank == 'A')      { base = juce::Colour(0xff2b2416); hi = kAmber; }
         else if (tok.bank == 'B') { base = juce::Colour(0xff142836); hi = kCyan;  }
         else if (tok.bank == 'D') { base = juce::Colour(0xff33181c); hi = kRed;   }
+        else if (tok.bank == 'S') { base = juce::Colour(0xff133326); hi = kGreen; }
         else if (tok.bank == 'X') { base = juce::Colour(0xff35152b); hi = kPink;  }
 
         if (flash) base = hi;
@@ -335,6 +349,17 @@ void SamPlerAudioProcessorEditor::refreshDrumDjGrid()
             drumStepBtns[l][s].setColour(juce::TextButton::buttonColourId, bg);
             drumStepBtns[l][s].setButtonText(on ? "•" : "");
         }
+    }
+
+    static constexpr const char* bassShort[5] = { "-", "BS1", "BS2", "BS3", "BS4" };
+    for (int s = 0; s < 16; ++s)
+    {
+        const int b = proc.getBassGridStep(s);
+        juce::Colour bg = (b > 0) ? kGreen : ((s % 4 == 0) ? juce::Colour(0xff232938) : juce::Colour(0xff161a24));
+        if (s == dStep) bg = bg.brighter(0.65f);
+        bassStepBtns[s].setColour(juce::TextButton::buttonColourId, bg);
+        bassStepBtns[s].setColour(juce::TextButton::textColourOffId, (b > 0) ? juce::Colours::black : juce::Colour(0xff707b94));
+        bassStepBtns[s].setButtonText(bassShort[juce::jlimit(0, 4, b)]);
     }
 
     static constexpr const char* djShort[6] = { "-", "BBY", "CHR", "XFR", "CRB", "STP" };
@@ -415,17 +440,17 @@ void SamPlerAudioProcessorEditor::paint(juce::Graphics& g)
     g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
     g.drawText("STAB FILTER & MIXING (DAW AUTOMATABLE)", 408, 178, 360, 16, juce::Justification::left);
     g.drawText("SAMPLE A+B CHOP GRID (2 BARS · CLICK=PAINT " + selectedBrush.toString() + " · R-CLICK=REST)", 408, 306, 620, 16, juce::Justification::left);
-    g.drawText("SEPARATE DRUM + DJ FX SEQUENCER (1 BAR · 16 STEPS · AUTO FILLS ON BAR 4 & 8)", 408, 476, 560, 16, juce::Justification::left);
+    g.drawText("SEPARATE DRUM, BASS & DJ FX SEQUENCER (1 BAR · 16 STEPS · AUTO FILLS ON BAR 4 & 8)", 408, 476, 560, 16, juce::Justification::left);
 
-    // Drum / DJ lane labels
-    const std::array<std::pair<const char*, juce::Colour>, 5> laneLbls = {{
-        { "KICK",  kRed }, { "SNARE", kAmber }, { "HI-HAT", kGreen }, { "CLAP", kPurple }, { "DJ FX", kPink }
+    // Drum / Bass / DJ lane labels
+    const std::array<std::pair<const char*, juce::Colour>, 6> laneLbls = {{
+        { "KICK",  kRed }, { "SNARE", kAmber }, { "HI-HAT", kCyan }, { "CLAP", kPurple }, { "BASS", kGreen }, { "DJ FX", kPink }
     }};
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 6; ++i)
     {
         g.setColour(laneLbls[i].second);
         g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-        g.drawText(laneLbls[i].first, 408, 534 + i * 42, 54, 34, juce::Justification::centredLeft);
+        g.drawText(laneLbls[i].first, 408, 530 + i * 39, 54, 32, juce::Justification::centredLeft);
     }
 }
 
@@ -459,10 +484,10 @@ void SamPlerAudioProcessorEditor::resized()
 
     // Left Column: Bank Buttons + 4x4 MPC Pads + Mute Strip + BPM + Auto-Flip
     const int bx = 20, bw = 88, bgap = 5;
-    bankMixBtn.setBounds(bx,               178, bw, 26);
-    bankABtn.setBounds(bx + (bw+bgap),     178, bw, 26);
-    bankDrumsBtn.setBounds(bx + 2*(bw+bgap), 178, bw, 26);
-    bankDjBtn.setBounds(bx + 3*(bw+bgap),  178, bw, 26);
+    bankJamBtn.setBounds(bx,                 178, bw, 26);
+    bankMixBtn.setBounds(bx + (bw+bgap),     178, bw, 26);
+    bankABtn.setBounds(bx + 2*(bw+bgap),     178, bw, 26);
+    bankDjBtn.setBounds(bx + 3*(bw+bgap),    178, bw, 26);
 
     const int padSz = 84, pGap = 10, px0 = 20, py0 = 214;
     for (int cell = 0; cell < 16; ++cell)
@@ -506,15 +531,18 @@ void SamPlerAudioProcessorEditor::resized()
         sampleStepBtns[i].setBounds(408 + c * (sw + sgap), 356 + r * (sh + sgap), sw, sh);
     }
 
-    // Right Column Bottom: Separate 16-Step Drum + DJ FX Sequencer Grid
+    // Right Column Bottom: Separate 16-Step Drum + Bass + DJ FX Sequencer Grid
     boomBapBtn.setBounds(900, 496, 94, 24);
     clearDrumsBtn.setBounds(1000, 496, 98, 24);
 
-    const int dx0 = 466, dw = 36, dh = 34, dgap = 4;
+    const int dx0 = 466, dw = 36, dh = 32, dgap = 4;
     for (int l = 0; l < 4; ++l)
         for (int s = 0; s < 16; ++s)
-            drumStepBtns[l][s].setBounds(dx0 + s * (dw + dgap), 534 + l * 42, dw, dh);
+            drumStepBtns[l][s].setBounds(dx0 + s * (dw + dgap), 530 + l * 39, dw, dh);
 
     for (int s = 0; s < 16; ++s)
-        djStepBtns[s].setBounds(dx0 + s * (dw + dgap), 534 + 4 * 42, dw, dh);
+        bassStepBtns[s].setBounds(dx0 + s * (dw + dgap), 530 + 4 * 39, dw, dh);
+
+    for (int s = 0; s < 16; ++s)
+        djStepBtns[s].setBounds(dx0 + s * (dw + dgap), 530 + 5 * 39, dw, dh);
 }

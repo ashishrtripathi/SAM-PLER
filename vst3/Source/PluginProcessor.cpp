@@ -25,6 +25,7 @@ SamPlerAudioProcessor::SamPlerAudioProcessor()
 
     loadDefaultBoomBapDrums();
     synthesizeDefaultDrumKit(44100.0);
+    synthesizeDefaultBassPads(44100.0);
     synthesizeDefaultScratchVocal(44100.0);
 }
 
@@ -59,22 +60,24 @@ void SamPlerAudioProcessor::loadDefaultBoomBapDrums()
     const std::array<int, 16> s = { 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0 };
     const std::array<int, 16> h = { 1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0 };
     const std::array<int, 16> c = { 0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0 };
+    const std::array<int, 16> b = { 1,0,0,0, 0,0,0,2, 0,0,3,0, 0,0,4,0 };
     for (int i = 0; i < 16; ++i)
     {
         drumGrid[Kick][i]  = (k[i] != 0);
         drumGrid[Snare][i] = (s[i] != 0);
         drumGrid[HiHat][i] = (h[i] != 0);
         drumGrid[Clap][i]  = (c[i] != 0);
+        bassGrid[i] = b[i];
         djGrid[i] = DjNone;
     }
-    // Pre-place a crisp Chirp on beat 4 (step 12) so user can hear DJ sequencing immediately (editable!)
-    djGrid[12] = DjNone;
+    djGrid[14] = DjChirp;
 }
 
 void SamPlerAudioProcessor::clearDrumGrid()
 {
     std::lock_guard<std::mutex> g(gridMutex);
     for (int l = 0; l < 4; ++l) drumGrid[l].fill(false);
+    bassGrid.fill(0);
     djGrid.fill(DjNone);
 }
 
@@ -189,6 +192,31 @@ void SamPlerAudioProcessor::synthesizeDefaultDrumKit(double sr)
     }
 }
 
+void SamPlerAudioProcessor::synthesizeDefaultBassPads(double sr)
+{
+    // 4 Playable Warm Pete Rock Boom-Bap Bass Pads: F#1, A1, C#2, E2
+    static constexpr double freqs[4] = { 46.25, 55.00, 69.30, 82.41 };
+    const int n = static_cast<int>(sr * 0.62);
+    for (int b = 0; b < 4; ++b)
+    {
+        juce::AudioBuffer<float> buf(2, n);
+        double ph = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double t = i / sr;
+            const double f = freqs[b] * (1.0 + 0.14 * std::exp(-t * 36.0));
+            ph += juce::MathConstants<double>::twoPi * f / sr;
+            const double atk = std::min(1.0, t / 0.008);
+            const double dec = std::exp(-t * 3.1);
+            const double raw = 0.82 * std::sin(ph) + 0.28 * std::sin(ph * 2.0) + 0.10 * std::sin(ph * 3.0) * std::exp(-t * 8.0);
+            const float s = static_cast<float>(std::tanh(raw * 2.1) * atk * dec * 0.88);
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+        }
+        bassNotes[b] = std::move(buf);
+    }
+}
+
 void SamPlerAudioProcessor::synthesizeDefaultScratchVocal(double sr)
 {
     // Built-in battle-record "Fshh-Ahhh" vocal-formant scratch source (works immediately on boot!)
@@ -262,6 +290,7 @@ void SamPlerAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     djState.echoWrite = 0;
 
     if (drumHits[Kick].getNumSamples() == 0) synthesizeDefaultDrumKit(currentSampleRate);
+    if (bassNotes[0].getNumSamples() == 0) synthesizeDefaultBassPads(currentSampleRate);
     if (scratchVocalBuf.getNumSamples() == 0) synthesizeDefaultScratchVocal(currentSampleRate);
     sixteenthAccum = 0.0;
 }
@@ -572,21 +601,30 @@ bool SamPlerAudioProcessor::loadScratchVocal(const juce::File& file)
 SamPlerAudioProcessor::PadToken SamPlerAudioProcessor::getPadTokenForBankSlot(int padIndex0to15) const
 {
     const auto mode = getBankMode();
+    if (mode == BankMode::DrumsBassDj)
+    {
+        // UNIFIED 1-PAGE LIVE PERFORMANCE LAYOUT (7 Drums + 4 Bass + 5 DJ Scratches = 16 Pads!)
+        //   P1-P4  [Z X C V]: KICK, SNARE, HAT, CLAP
+        //   P5-P8  [A S D F]: BS1, BS2, BS3, BS4 (Playable Warm Pete Rock Bass)
+        //   P9-P12 [Q W E R]: STOP, TOM HI, TOM MID, TOM LOW
+        //   P13-P16[1 2 3 4]: BABY, CHIRP, XFRM, CRAB
+        static constexpr std::array<PadToken, 16> jamPads = {{
+            { 'D', Kick },  { 'D', Snare },  { 'D', HiHat },  { 'D', Clap },
+            { 'S', 0 },     { 'S', 1 },      { 'S', 2 },      { 'S', 3 },
+            { 'X', DjStop },{ 'D', TomHi },  { 'D', TomMid }, { 'D', TomLow },
+            { 'X', DjBaby },{ 'X', DjChirp },{ 'X', DjTransform }, { 'X', DjCrab }
+        }};
+        return jamPads[juce::jlimit(0, 15, padIndex0to15)];
+    }
     if (mode == BankMode::AllA)
         return { 'A', juce::jlimit(0, 15, padIndex0to15) };
-    if (mode == BankMode::Drums)
-    {
-        if (padIndex0to15 < 7) return { 'D', padIndex0to15 };
-        if (padIndex0to15 < 12) return { 'X', padIndex0to15 - 6 }; // Pads 8..12 = BABY, CHIRP, XFRM, CRAB, STOP
-        return { 'B', (padIndex0to15 - 12) % 8 };
-    }
     if (mode == BankMode::DjFx)
     {
-        if (padIndex0to15 < 5) return { 'X', padIndex0to15 + 1 }; // Pads 1..5 = BABY, CHIRP, XFRM, CRAB, STOP!
-        if (padIndex0to15 < 13) return { 'B', padIndex0to15 - 5 }; // Pads 6..13 = B1..B8 Stabs
-        return { 'D', padIndex0to15 - 13 };                        // Pads 14..16 = Kick, Snare, Hat
+        if (padIndex0to15 < 5) return { 'X', padIndex0to15 + 1 };
+        if (padIndex0to15 < 8) return { 'S', padIndex0to15 - 5 };
+        return { 'B', padIndex0to15 - 8 };
     }
-    // MixAB default: Pads 1..8 = Sample A key chops, Pads 9..16 = Sample B Stabs B1..B8
+    // MixAB: Pads 1..8 = Sample A key chops, Pads 9..16 = Sample B Stabs B1..B8
     static constexpr std::array<int, 8> mixAIdx = { 0, 1, 2, 4, 5, 8, 10, 12 };
     if (padIndex0to15 < 8) return { 'A', mixAIdx[padIndex0to15] };
     return { 'B', padIndex0to15 - 8 };
@@ -633,6 +671,11 @@ void SamPlerAudioProcessor::spawnVoiceLocked(PadToken tok, float velocity, int m
     {
         if (drumHits[tok.index].getNumSamples() == 0) return;
         if (tok.index == Kick) currentKickDuck = 0.68f;
+    }
+    else if (tok.bank == 'S')
+    {
+        if (bassNotes[tok.index].getNumSamples() == 0) return;
+        for (auto& v : voices) if (v.active && v.bank == 'S') v.active = false; // Monophonic bass choke!
     }
     else return;
 
@@ -749,6 +792,11 @@ void SamPlerAudioProcessor::triggerPadFromUI(PadToken token)
             std::lock_guard<std::mutex> g(gridMutex);
             drumGrid[token.index][(currentDrumStep.load() + 15) % 16] = true;
         }
+        else if (token.bank == 'S' && token.index >= 0 && token.index < 4)
+        {
+            std::lock_guard<std::mutex> g(gridMutex);
+            bassGrid[(currentDrumStep.load() + 15) % 16] = token.index + 1;
+        }
         else if (token.bank == 'X' && token.index >= 1 && token.index <= 5)
         {
             std::lock_guard<std::mutex> g(gridMutex);
@@ -811,6 +859,19 @@ void SamPlerAudioProcessor::toggleDrumGridStep(int lane0to3, int step0to15)
     std::lock_guard<std::mutex> g(gridMutex);
     auto& cell = drumGrid[juce::jlimit(0, 3, lane0to3)][juce::jlimit(0, 15, step0to15)];
     cell = !cell;
+}
+
+int SamPlerAudioProcessor::getBassGridStep(int step0to15) const
+{
+    std::lock_guard<std::mutex> g(gridMutex);
+    return bassGrid[juce::jlimit(0, 15, step0to15)];
+}
+
+void SamPlerAudioProcessor::cycleBassGridStep(int step0to15, bool clearToNone)
+{
+    std::lock_guard<std::mutex> g(gridMutex);
+    auto& cell = bassGrid[juce::jlimit(0, 15, step0to15)];
+    cell = clearToNone ? 0 : (cell + 1) % 5;
 }
 
 SamPlerAudioProcessor::DjFxType SamPlerAudioProcessor::getDjGridStep(int step0to15) const
@@ -1143,7 +1204,11 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                         }
                     }
 
-                    // 3. Sequenced DJ FX lane inside the Drum Sequencer!
+                    // 3. Sequenced Playable Bass lane + DJ FX lane inside the Drum Sequencer!
+                    const int bNote = getBassGridStep(dStep);
+                    if (bNote > 0)
+                        spawnVoiceLocked({ 'S', bNote - 1 }, 1.0f, static_cast<int>(sixteenthSamples * 3.6));
+
                     const auto djFx = getDjGridStep(dStep);
                     if (djFx != DjNone)
                         triggerDjFxLocked(djFx, bpm);
@@ -1153,7 +1218,9 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    // Render all active Sample A, Sample B, and Drum voices into separate buses
+    // Render all active Sample A, Sample B, Drum, and Playable Bass voices into separate buses
+    juce::AudioBuffer<float> padBassBuf(2, numSamples);
+    padBassBuf.clear();
     {
         std::unique_lock<std::mutex> lk(audioDataMutex, std::try_to_lock);
         if (lk.owns_lock())
@@ -1163,10 +1230,14 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 if (!v.active) continue;
                 const auto& src = (v.bank == 'A') ? slicesA[v.sliceIndex]
                                 : (v.bank == 'B') ? stabsB[v.sliceIndex]
+                                : (v.bank == 'S') ? bassNotes[v.sliceIndex]
                                                   : drumHits[v.sliceIndex];
                 const int srcLen = src.getNumSamples();
                 if (srcLen == 0) { v.active = false; continue; }
-                auto& dst = (v.bank == 'A') ? tempABuf : (v.bank == 'B') ? tempBBuf : tempDrumBuf;
+                auto& dst = (v.bank == 'A') ? tempABuf
+                          : (v.bank == 'B') ? tempBBuf
+                          : (v.bank == 'S') ? padBassBuf
+                                            : tempDrumBuf;
 
                 for (int i = 0; i < numSamples; ++i)
                 {
@@ -1181,8 +1252,11 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    // 1. Extract Pete Rock Filtered Bass from raw Sample A BEFORE high-passing Sample A!
+    // 1. Extract Pete Rock Filtered Bass from raw Sample A BEFORE high-passing Sample A, then mix in playable Bass Pads!
     renderPeteRockBass(tempABuf, tempBassBuf);
+    const float bPadLvl = apvts.getRawParameterValue("bassLevel")->load();
+    for (int c = 0; c < 2; ++c)
+        tempBassBuf.addFrom(c, 0, padBassBuf, c, 0, numSamples, bPadLvl);
 
     // 2. High-pass Sample A gently at 95 Hz so Pete Rock bass owns low end cleanly
     {
@@ -1283,6 +1357,9 @@ void SamPlerAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
             for (int i = 0; i < 16; ++i) bits += drumGrid[l][i] ? "1" : "0";
             xml->setAttribute("dgrid_" + juce::String(l), bits);
         }
+        juce::StringArray bss;
+        for (int i = 0; i < 16; ++i) bss.add(juce::String(bassGrid[i]));
+        xml->setAttribute("bgrid", bss.joinIntoString(","));
         juce::StringArray djs;
         for (int i = 0; i < 16; ++i) djs.add(juce::String(static_cast<int>(djGrid[i])));
         xml->setAttribute("djgrid", djs.joinIntoString(","));
@@ -1313,6 +1390,13 @@ void SamPlerAudioProcessor::setStateInformation(const void* data, int sizeInByte
             auto bits = xml->getStringAttribute("dgrid_" + juce::String(l));
             if (bits.length() == 16)
                 for (int i = 0; i < 16; ++i) drumGrid[l][i] = (bits[i] == '1');
+        }
+        auto bCsv = xml->getStringAttribute("bgrid");
+        if (bCsv.isNotEmpty())
+        {
+            auto toks = juce::StringArray::fromTokens(bCsv, ",", "");
+            for (int i = 0; i < juce::jmin(16, toks.size()); ++i)
+                bassGrid[i] = juce::jlimit(0, 4, toks[i].getIntValue());
         }
         auto djCsv = xml->getStringAttribute("djgrid");
         if (djCsv.isNotEmpty())

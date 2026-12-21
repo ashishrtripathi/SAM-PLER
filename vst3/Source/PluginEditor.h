@@ -41,7 +41,7 @@ private:
     juce::TextEditor txtStartA, txtPitchA, txtPitchB;
 
     // 4 Bank Switchers + 16 MPC Pads
-    juce::TextButton bankMixBtn { "A+B MIX" }, bankABtn { "ALL A" }, bankDrumsBtn { "DRUMS" }, bankDjBtn { "DJ FX" };
+    juce::TextButton bankJamBtn { "DRUM+BS+DJ" }, bankMixBtn { "A+B MIX" }, bankABtn { "ALL A" }, bankDjBtn { "STABS+DJ" };
     std::array<juce::TextButton, 16> padBtns;
 
     // Mute Mixer Strip (Samples / Bass / Drums / DJ FX)
@@ -57,9 +57,10 @@ private:
     juce::TextButton clearSampleBtn { "Clear" };
     std::array<juce::TextButton, 16> sampleStepBtns;
 
-    // Separate Drum + DJ FX Sequencer Grid (4 drum lanes + 1 DJ FX lane x 16 steps)
-    juce::TextButton boomBapBtn { "Boom Bap" }, clearDrumsBtn { "Clear Drums" };
+    // Separate Drum + Bass + DJ FX Sequencer Grid (4 drum lanes + 1 Bass lane + 1 DJ FX lane x 16 steps)
+    juce::TextButton boomBapBtn { "Boom Bap" }, clearDrumsBtn { "Clear All" };
     std::array<std::array<juce::TextButton, 16>, 4> drumStepBtns;
+    std::array<juce::TextButton, 16> bassStepBtns;
     std::array<juce::TextButton, 16> djStepBtns;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attBpm, attHpf, attLpf, attLevel, attRoom, attChoke;

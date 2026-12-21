@@ -8,7 +8,7 @@
 class SamPlerAudioProcessor : public juce::AudioProcessor
 {
 public:
-    enum class BankMode  { MixAB = 0, AllA = 1, Drums = 2, DjFx = 3 };
+    enum class BankMode  { DrumsBassDj = 0, MixAB = 1, AllA = 2, DjFx = 3 };
     enum class SectionId { VerseA = 0, VerseB = 1, Hook = 2, Breakdown = 3 };
 
     enum DrumLane { Kick = 0, Snare = 1, HiHat = 2, Clap = 3, TomHi = 4, TomMid = 5, TomLow = 6, NumDrumHits = 7 };
@@ -16,13 +16,14 @@ public:
 
     struct PadToken
     {
-        char bank = '-'; // 'A' (0..15), 'B' (0..7), 'D' (0..6 drum hits), 'X' (1..5 DJ FX), '-' rest
+        char bank = '-'; // 'A' (0..15), 'B' (0..7), 'D' (0..6 drum hits), 'S' (0..3 bass notes), 'X' (1..5 DJ FX), '-' rest
         int index = 0;
 
         juce::String toString() const
         {
             if (bank == 'A') return "A" + juce::String(index + 1);
             if (bank == 'B') return "B" + juce::String(index + 1);
+            if (bank == 'S') return "BS" + juce::String(index + 1);
             if (bank == 'D')
             {
                 static constexpr const char* names[7] = { "KICK", "SNARE", "HAT", "CLAP", "TOM H", "TOM M", "TOM L" };
@@ -39,6 +40,7 @@ public:
         static PadToken fromString(const juce::String& s)
         {
             auto u = s.trim().toUpperCase();
+            if (u.startsWith("BS")) return { 'S', juce::jlimit(0, 3, u.substring(2).getIntValue() - 1) };
             if (u.startsWith("A")) return { 'A', juce::jlimit(0, 15, u.substring(1).getIntValue() - 1) };
             if (u.startsWith("B")) return { 'B', juce::jlimit(0, 7, u.substring(1).getIntValue() - 1) };
             if (u.startsWith("D")) return { 'D', juce::jlimit(0, 6, u.substring(1).getIntValue()) };
@@ -105,11 +107,14 @@ public:
     void autoFlipAllSections();
     void clearActiveSampleSection();
 
-    // Separate Drum + DJ FX Sequencer Grid (1 bar = 16 sixteenth-note steps)
+    // Separate Drum + Bass + DJ FX Sequencer Grid (1 bar = 16 sixteenth-note steps)
     // Lanes 0..3 = Kick, Snare, HiHat, Clap (bool velocity > 0)
-    // Lane 4     = DJ FX step (DjNone..DjStop)
+    // Bass lane  = 0 (off), 1..4 (BS1..BS4 playable bass notes)
+    // DJ FX lane = DjNone..DjStop
     bool getDrumGridStep(int lane0to3, int step0to15) const;
     void toggleDrumGridStep(int lane0to3, int step0to15);
+    int getBassGridStep(int step0to15) const;
+    void cycleBassGridStep(int step0to15, bool clearToNone = false);
     DjFxType getDjGridStep(int step0to15) const;
     void cycleDjGridStep(int step0to15, bool clearToNone = false);
     void loadDefaultBoomBapDrums();
@@ -162,6 +167,7 @@ private:
     };
 
     void synthesizeDefaultDrumKit(double sr);
+    void synthesizeDefaultBassPads(double sr);
     void synthesizeDefaultScratchVocal(double sr);
     void spawnVoiceLocked(PadToken tok, float velocity, int maxSamples = -1);
     void triggerDjFxLocked(DjFxType fx, double bpm);
@@ -179,6 +185,7 @@ private:
     std::array<juce::AudioBuffer<float>, 16> slicesA;
     std::array<juce::AudioBuffer<float>, 8> stabsB;
     std::array<juce::AudioBuffer<float>, NumDrumHits> drumHits;
+    std::array<juce::AudioBuffer<float>, 4> bassNotes;
     juce::AudioBuffer<float> scratchVocalBuf;
     std::array<SampleVoice, 24> voices;
     DjScratchState djState;
@@ -188,6 +195,7 @@ private:
     mutable std::mutex gridMutex;
     std::array<std::array<PadToken, 16>, 4> sampleGrids;
     std::array<std::array<bool, 16>, 4> drumGrid {};
+    std::array<int, 16> bassGrid {};
     std::array<DjFxType, 16> djGrid {};
 
     // Real-time DSP Chains

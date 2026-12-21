@@ -131,12 +131,14 @@ def _render_html(payload: dict) -> str:
   .pad.type-a { border-color: rgba(245, 158, 11, 0.58); }
   .pad.type-b { border-color: rgba(56, 189, 248, 0.58); }
   .pad.type-d { border-color: rgba(239, 68, 68, 0.58); }
+  .pad.type-bs { border-color: rgba(16, 185, 129, 0.72); background: linear-gradient(145deg, #163329, #10211c); }
   .pad.type-fx { border-color: rgba(168, 85, 247, 0.72); background: linear-gradient(145deg, #2d2140, #1b1627); }
   .pad.selected { box-shadow: 0 0 0 2px #fff inset; }
   .pad.hit { transform: scale(0.94); }
   .pad.type-a.hit { background: var(--amber); color: #111; box-shadow: 0 0 18px rgba(245,158,11,0.8); }
   .pad.type-b.hit { background: var(--cyan); color: #051621; box-shadow: 0 0 18px rgba(56,189,248,0.8); }
   .pad.type-d.hit { background: var(--red); color: #fff; box-shadow: 0 0 18px rgba(239,68,68,0.8); }
+  .pad.type-bs.hit { background: var(--green); color: #041d13; box-shadow: 0 0 18px rgba(16,185,129,0.85); }
   .pad.type-fx.hit { background: var(--purple); color: #fff; box-shadow: 0 0 20px rgba(168,85,247,0.85); }
   .pad-top { display: flex; justify-content: space-between; font-size: 9px; opacity: 0.78; }
   .pad-id { font-size: 14px; font-weight: 800; text-align: center; }
@@ -182,6 +184,7 @@ def _render_html(payload: dict) -> str:
   .drum-seq-wrap { overflow-x: auto; }
   .drum-row { display: grid; grid-template-columns: 62px repeat(16, minmax(26px, 1fr)); gap: 4px; align-items: center; margin-bottom: 4px; }
   .drum-lbl { font-size: 10px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em; }
+  .drum-lbl.bs-lbl { color: var(--green); }
   .drum-lbl.fx-lbl { color: var(--purple); }
   .dstep {
     height: 26px; background: #161b25; border: 1px solid #2b3347; border-radius: 4px;
@@ -193,6 +196,7 @@ def _render_html(payload: dict) -> str:
   .dstep.on-snare { background: #f59e0b; border-color: #fbbf24; color: #111; }
   .dstep.on-hihat { background: #38bdf8; border-color: #7dd3fc; color: #051621; }
   .dstep.on-clap { background: #ec4899; border-color: #f472b6; color: #fff; }
+  .dstep.on-bass { background: #10b981; border-color: #34d399; color: #041d13; }
   .dstep.on-fx { background: #a855f7; border-color: #c084fc; color: #fff; }
   .dstep.playing { box-shadow: 0 0 0 2px #fff; transform: scale(1.06); }
   .dstep-hdr { text-align: center; font-size: 9px; color: var(--muted); }
@@ -238,15 +242,15 @@ def _render_html(payload: dict) -> str:
         <div class="card-h">
           <span>16 MPC PADS (Keys: 1-4 · Q-R · A-F · Z-V)</span>
           <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="bank-btn active" data-bank="mix">A+B Mix</button>
+            <button class="bank-btn active" data-bank="jam">Drums+Bass+DJ</button>
+            <button class="bank-btn" data-bank="mix">A+B Mix</button>
             <button class="bank-btn" data-bank="a">All A</button>
-            <button class="bank-btn" data-bank="drums">Drums</button>
-            <button class="bank-btn" data-bank="dj">DJ FX</button>
+            <button class="bank-btn" data-bank="dj">Stabs+DJ</button>
           </div>
         </div>
         <div class="pads-grid" id="padsGrid"></div>
         <div class="hint">
-          <strong>Tap pads</strong> to audition or select a brush. In <strong>DJ FX</strong> bank, fire live beat-synced <em>Baby, Chirp, Transformer, Crab</em> &amp; <em>Quick Stop</em> scratches. In <strong>● REC</strong> mode, Sample pads record to the Chop Grid and Drum/DJ pads record right into the Drum Sequencer!
+          <strong>Drums + Bass + Scratch FX on ONE page:</strong> Bottom row <code>Z-V</code> = Kick/Snare/Hat/Clap · <code>A-F</code> = 4 Bass notes · <code>Q-R</code> = Record Stop + Toms · Top row <code>1-4</code> = Baby/Chirp/Xfrm/Crab! In <strong>● REC</strong> mode, every hit quantizes right into its sequencer row.
         </div>
       </div>
 
@@ -332,13 +336,13 @@ def _render_html(payload: dict) -> str:
         <div class="seq-grid" id="seqGrid"></div>
       </div>
 
-      <!-- SEPARATE 16-STEP DRUM + DJ FX SEQUENCER -->
+      <!-- SEPARATE 16-STEP DRUM + BASS + DJ FX SEQUENCER -->
       <div class="card">
         <div class="card-h">
-          <span>Separate Drum &amp; DJ FX Sequencer (1 Bar · 16th-Note Grid · Click DJ FX to Cycle: BBY / CHR / XFR / CRB / STP)</span>
+          <span>Separate Drum, Bass &amp; DJ FX Sequencer (1 Bar · 16th-Note Grid · Click BASS/DJ FX to Cycle, Right-Click Clears)</span>
           <div style="display:flex;gap:5px;">
             <button id="presetBoomBapBtn">Boom Bap</button>
-            <button id="clearDrumsBtn">Clear Drums</button>
+            <button id="clearDrumsBtn">Clear All</button>
           </div>
         </div>
         <div class="drum-seq-wrap" id="drumSeqGrid"></div>
@@ -366,12 +370,13 @@ let stabHpf = null, stabLpf = null, stabGain = null, stabWet = null, stabDry = n
 let slicesA = new Array(16).fill(null);
 let stabsB = new Array(8).fill(null);
 let drumBufs = {};
+let bassNoteBufs = new Array(4).fill(null);
 let bassBuf = null;
 let djVocalBuf = null;
 let loadedPreload = false;
 
 let bpm = PRELOAD.bpm || 87.8;
-let currentBank = 'mix';
+let currentBank = 'jam';
 let currentSec = 'verse_a';
 let selectedPadToken = 'B1';
 let patterns = JSON.parse(JSON.stringify(PRELOAD.patterns));
@@ -380,13 +385,15 @@ let undoStack = [];
 // Mute states
 const mutes = { samples: false, bass: false, drums: false, dj: false };
 
-// Separate 16-step (1 bar = 16 sixteenth notes) Drum + DJ FX Sequencer
+// Separate 16-step (1 bar = 16 sixteenth notes) Drum + Bass + DJ FX Sequencer
+const BASS_CYCLE = ['', 'BS1', 'BS2', 'BS3', 'BS4'];
 const FX_CYCLE = ['', 'BBY', 'CHR', 'XFR', 'CRB', 'STP'];
 const DEFAULT_DRUM_SEQ = {
   kick:  [1,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0],
   snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
   hihat: [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
   clap:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+  bass:  ['BS1','','','', '','','','BS2', '','','BS3','', '','','BS4',''],
   djfx:  ['','','','', '','','','', '','','','', '','','CHR',''],
 };
 let drumSeq = JSON.parse(JSON.stringify(DEFAULT_DRUM_SEQ));
@@ -403,6 +410,7 @@ let nextTickTime = 0, timerId = null;
 let activeASource = null;
 let activeBSource = null;
 let activeBassSource = null;
+let activeBassPadSource = null;
 
 const KEY_MAP = ['z','x','c','v','a','s','d','f','q','w','e','r','1','2','3','4'];
 const MPC_LAYOUT = [12,13,14,15, 8,9,10,11, 4,5,6,7, 0,1,2,3];
@@ -541,6 +549,32 @@ function buildStarterDemoSamples(audioCtx) {
   }
 }
 
+// Build 4 Playable Warm Pete Rock Boom-Bap Bass Pads (BS1=F#1, BS2=A1, BS3=C#2, BS4=E2)
+function buildPlayableBassPads(audioCtx) {
+  const sr = audioCtx.sampleRate;
+  const freqs = [46.25, 55.00, 69.30, 82.41]; // F#1, A1, C#2, E2 (locks to Track 1 & Starter Kit!)
+  for (let b = 0; b < 4; b++) {
+    const dur = 0.62;
+    const len = Math.floor(sr * dur);
+    const buf = audioCtx.createBuffer(2, len, sr);
+    const f0 = freqs[b];
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let ph = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const glide = f0 * (1.0 + 0.14 * Math.exp(-t * 36.0));
+        ph += (2 * Math.PI * glide) / sr;
+        const attack = Math.min(1.0, t / 0.008);
+        const decay = Math.exp(-t * 3.1);
+        const raw = Math.sin(ph) * 0.82 + Math.sin(ph * 2.0) * 0.28 + Math.sin(ph * 3.0) * 0.10 * Math.exp(-t * 8.0);
+        d[i] = Math.tanh(raw * 2.1) * attack * decay * 0.88;
+      }
+    }
+    bassNoteBufs[b] = buf;
+  }
+}
+
 // Synthesize fallback drums ONLY if no embedded Signature Kit is present
 function buildFallbackDrums(audioCtx) {
   const sr = audioCtx.sampleRate;
@@ -588,6 +622,7 @@ async function initAudio() {
     stabGain.connect(ctx.destination);
 
     djVocalBuf = buildDefaultBattleVocal(ctx);
+    buildPlayableBassPads(ctx);
     updateFilters();
     applyMutes();
   }
@@ -758,7 +793,7 @@ function triggerDjFx(fxCode, when = null, targetCtx = null, destNode = null) {
   // For Quick Record Stop (live mode): brake active Sample A / B / Bass sources!
   if (fxCode === 'STP' && !targetCtx) {
     const stopDur = Math.max(0.18, beatSec * 0.65);
-    [activeASource, activeBSource, activeBassSource].forEach(s => {
+    [activeASource, activeBSource, activeBassSource, activeBassPadSource].forEach(s => {
       if (s && s.playbackRate) {
         try {
           s.playbackRate.cancelScheduledValues(t);
@@ -793,6 +828,18 @@ function triggerToken(tok, when = null, durLimit = null) {
 
   if (['BBY','CHR','XFR','CRB','STP'].includes(u)) {
     triggerDjFx(u, t);
+    return;
+  }
+
+  if (u.startsWith('BS')) {
+    const idx = Math.max(0, Math.min(3, parseInt(u.slice(2)) - 1));
+    const buf = bassNoteBufs[idx]; if (!buf) return;
+    if (activeBassPadSource) { try { activeBassPadSource.stop(t); } catch {} }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    src.connect(bassBusGain);
+    src.start(t);
+    if (durLimit) src.stop(t + durLimit);
+    activeBassPadSource = src;
     return;
   }
 
@@ -832,31 +879,45 @@ function triggerToken(tok, when = null, durLimit = null) {
 
 // ---------- 4 PAD BANKS (16 PADS EACH) ----------
 function getBankPads() {
+  if (currentBank === 'jam') {
+    // UNIFIED LIVE PAGE: 7 Drums + 4 Playable Bass + 5 DJ Scratch FX = ALL 16 PADS ON ONE PAGE!
+    // Layout bottom-to-top:
+    //   P1-P4  [Z X C V]: KICK, SNARE, HI-HAT, CLAP
+    //   P5-P8  [A S D F]: BS1 (F#1), BS2 (A1), BS3 (C#2), BS4 (E2)
+    //   P9-P12 [Q W E R]: STOP, TOM HI, TOM MID, TOM LOW
+    //   P13-P16[1 2 3 4]: BABY, CHIRP, XFRM, CRAB
+    return [
+      { tok: 'kick',    type: 'd',  label: 'Kick' },
+      { tok: 'snare',   type: 'd',  label: 'Snare' },
+      { tok: 'hihat',   type: 'd',  label: 'Hi-Hat' },
+      { tok: 'clap',    type: 'd',  label: 'Clap/Rim' },
+      { tok: 'BS1',     type: 'bs', label: 'Bass Root' },
+      { tok: 'BS2',     type: 'bs', label: 'Bass Low' },
+      { tok: 'BS3',     type: 'bs', label: 'Bass 5th' },
+      { tok: 'BS4',     type: 'bs', label: 'Bass High' },
+      { tok: 'STP',     type: 'fx', label: 'Rec Stop' },
+      { tok: 'tom_hi',  type: 'd',  label: 'Tom Hi' },
+      { tok: 'tom_mid', type: 'd',  label: 'Tom Mid' },
+      { tok: 'tom_low', type: 'd',  label: 'Tom Low' },
+      { tok: 'BBY',     type: 'fx', label: 'Baby Scr' },
+      { tok: 'CHR',     type: 'fx', label: 'Chirp Cut' },
+      { tok: 'XFR',     type: 'fx', label: 'Transfrm' },
+      { tok: 'CRB',     type: 'fx', label: 'Crab 4-Tap' },
+    ];
+  }
   if (currentBank === 'a') {
     return Array.from({length: 16}, (_, i) => ({ tok: `A${i+1}`, type: 'a', label: `Chop ${i+1}` }));
-  }
-  if (currentBank === 'drums') {
-    return [
-      { tok: 'kick', type: 'd', label: 'Kick' }, { tok: 'snare', type: 'd', label: 'Snare' },
-      { tok: 'hihat', type: 'd', label: 'Hi-Hat' }, { tok: 'clap', type: 'd', label: 'Clap/Rim' },
-      { tok: 'tom_hi', type: 'd', label: 'Tom Hi' }, { tok: 'tom_mid', type: 'd', label: 'Tom Mid' },
-      { tok: 'tom_low', type: 'd', label: 'Tom Low' }, { tok: '-', type: 'd', label: 'Rest' },
-      { tok: 'B1', type: 'b', label: 'Stab 1' }, { tok: 'B2', type: 'b', label: 'Stab 2' },
-      { tok: 'B3', type: 'b', label: 'Stab 3' }, { tok: 'B4', type: 'b', label: 'Stab 4' },
-      { tok: 'BBY', type: 'fx', label: 'Baby Scr' }, { tok: 'CHR', type: 'fx', label: 'Chirp' },
-      { tok: 'XFR', type: 'fx', label: 'Transfrm' }, { tok: 'STP', type: 'fx', label: 'Rec Stop' },
-    ];
   }
   if (currentBank === 'dj') {
     return [
       { tok: 'BBY', type: 'fx', label: 'Baby Scratch' }, { tok: 'CHR', type: 'fx', label: 'Chirp Cut' },
       { tok: 'XFR', type: 'fx', label: 'Transformer' }, { tok: 'CRB', type: 'fx', label: 'Crab 4-Tap' },
-      { tok: 'STP', type: 'fx', label: 'Record Stop' }, { tok: 'kick', type: 'd', label: 'Kick' },
-      { tok: 'snare', type: 'd', label: 'Snare' }, { tok: 'hihat', type: 'd', label: 'Hi-Hat' },
+      { tok: 'STP', type: 'fx', label: 'Record Stop' }, { tok: 'BS1', type: 'bs', label: 'Bass Root' },
+      { tok: 'BS2', type: 'bs', label: 'Bass Low' }, { tok: 'BS3', type: 'bs', label: 'Bass 5th' },
       ...Array.from({length: 8}, (_, i) => ({ tok: `B${i+1}`, type: 'b', label: `Stab #${i+1}` })),
     ];
   }
-  // Default INTERMINGLE bank: 8 Sample A chops + 8 Sample B stabs
+  // Intermingle A+B Mix bank: 8 Sample A chops + 8 Sample B stabs
   const aIdx = [1, 2, 3, 5, 6, 9, 11, 13];
   const aPads = aIdx.map(n => ({ tok: `A${n}`, type: 'a', label: `Soul #${n}` }));
   const bPads = Array.from({length: 8}, (_, i) => ({ tok: `B${i+1}`, type: 'b', label: `Stab #${i+1}` }));
@@ -876,16 +937,16 @@ async function hitPad(padIndex) {
   const p = pads[padIndex];
   if (!p) return;
   flashPad(padIndex);
-  if (p.tok.startsWith('A') || p.tok.startsWith('B') || p.tok === '-') {
+  if (p.tok.startsWith('A') || (p.tok.startsWith('B') && !p.tok.startsWith('BS') && !p.tok.startsWith('BB')) || p.tok === '-') {
     selectedPadToken = p.tok;
     document.getElementById('brushBadge').textContent = selectedPadToken;
     renderPads();
   }
   triggerToken(p.tok);
 
-  // LIVE QUANTIZED RECORDING: Sample hits -> Sample Grid; Drum/DJ hits -> Drum Sequencer!
+  // LIVE QUANTIZED RECORDING: Sample hits -> Sample Grid; Drum/Bass/DJ hits -> Drum/Bass/DJ Sequencer!
   if (isRecording && isPlaying && countInLeft <= 0) {
-    if (p.tok.startsWith('A') || p.tok.startsWith('B')) {
+    if (p.tok.startsWith('A') || (p.tok.startsWith('B') && !p.tok.startsWith('BS') && !p.tok.startsWith('BB'))) {
       const targetSlot = (sampleStepIdx + 15) % 16;
       pushUndo();
       patterns[currentSec][targetSlot] = p.tok;
@@ -896,6 +957,11 @@ async function hitPad(padIndex) {
       drumSeq[p.tok][target16] = 1;
       renderDrumSeq();
       setLcd(`● REC DRUM ${p.tok.toUpperCase()} -> 16th #${target16 + 1}`);
+    } else if (['BS1','BS2','BS3','BS4'].includes(p.tok)) {
+      const target16 = (step16 + 15) % 16;
+      drumSeq.bass[target16] = p.tok;
+      renderDrumSeq();
+      setLcd(`● REC BASS ${p.tok} -> 16th #${target16 + 1}`);
     } else if (['BBY','CHR','XFR','CRB','STP'].includes(p.tok)) {
       const target16 = (step16 + 15) % 16;
       drumSeq.djfx[target16] = p.tok;
@@ -998,7 +1064,37 @@ function renderDrumSeq() {
     wrap.appendChild(row);
   }
 
-  // Row 5: DJ FX Lane (cycles BBY / CHR / XFR / CRB / STP)
+  // Row 5: Playable Bass Lane (cycles BS1 / BS2 / BS3 / BS4)
+  const bsRow = document.createElement('div');
+  bsRow.className = 'drum-row';
+  const bsLbl = document.createElement('div');
+  bsLbl.className = 'drum-lbl bs-lbl';
+  bsLbl.textContent = 'BASS';
+  bsRow.appendChild(bsLbl);
+  for (let s = 0; s < 16; s++) {
+    const cell = document.createElement('div');
+    const code = drumSeq.bass[s] || '';
+    cell.className = `dstep ${s % 4 === 0 ? 'beat-mark' : ''} ${code ? 'on-bass' : ''}`;
+    cell.dataset.dstep = s;
+    cell.textContent = code || '—';
+    cell.onclick = async () => {
+      await initAudio();
+      const idx = BASS_CYCLE.indexOf(drumSeq.bass[s] || '');
+      const next = BASS_CYCLE[(idx + 1) % BASS_CYCLE.length];
+      drumSeq.bass[s] = next;
+      if (next) triggerToken(next);
+      renderDrumSeq();
+    };
+    cell.oncontextmenu = e => {
+      e.preventDefault();
+      drumSeq.bass[s] = '';
+      renderDrumSeq();
+    };
+    bsRow.appendChild(cell);
+  }
+  wrap.appendChild(bsRow);
+
+  // Row 6: DJ FX Lane (cycles BBY / CHR / XFR / CRB / STP)
   const fxRow = document.createElement('div');
   fxRow.className = 'drum-row';
   const fxLbl = document.createElement('div');
@@ -1112,6 +1208,10 @@ function schedule16th(s16, bIdx, sampIdx, time, sixteenthSec) {
     }
   }
 
+  // Playable Bass row (monophonic warm Pete Rock sub/bass)
+  const bsCode = drumSeq.bass[s16];
+  if (bsCode) triggerToken(bsCode, time + swingDt, sixteenthSec * 3.6);
+
   // DJ FX row (always fires unless DJ FX is muted)
   const fxCode = drumSeq.djfx[s16];
   if (fxCode) triggerDjFx(fxCode, time);
@@ -1163,8 +1263,8 @@ async function startPlay(rec = false) {
 function stopPlay() {
   isPlaying = false; isRecording = false; countInLeft = 0;
   if (timerId) clearTimeout(timerId);
-  [activeASource, activeBSource, activeBassSource].forEach(s => { if (s) { try { s.stop(); } catch {} } });
-  activeASource = activeBSource = activeBassSource = null;
+  [activeASource, activeBSource, activeBassSource, activeBassPadSource].forEach(s => { if (s) { try { s.stop(); } catch {} } });
+  activeASource = activeBSource = activeBassSource = activeBassPadSource = null;
   document.getElementById('playBtn').textContent = '▶ Play Loop';
   document.getElementById('recBtn').classList.remove('recording');
   document.querySelectorAll('.step, .dstep').forEach(el => el.classList.remove('playing'));
@@ -1206,9 +1306,9 @@ document.getElementById('presetBoomBapBtn').onclick = () => {
   setLcd('LOADED CLASSIC BOOM-BAP DRUM + DJ PATTERN');
 };
 document.getElementById('clearDrumsBtn').onclick = () => {
-  drumSeq = { kick: new Array(16).fill(0), snare: new Array(16).fill(0), hihat: new Array(16).fill(0), clap: new Array(16).fill(0), djfx: new Array(16).fill('') };
+  drumSeq = { kick: new Array(16).fill(0), snare: new Array(16).fill(0), hihat: new Array(16).fill(0), clap: new Array(16).fill(0), bass: new Array(16).fill(''), djfx: new Array(16).fill('') };
   renderDrumSeq();
-  setLcd('CLEARED DRUM + DJ FX SEQUENCER');
+  setLcd('CLEARED DRUM, BASS & DJ FX SEQUENCER');
 };
 
 // Auto-Flip New Intermingled Chop Arrangement
@@ -1463,6 +1563,13 @@ document.getElementById('exportWavBtn').onclick = async () => {
           const n = off.createBufferSource(); n.buffer = drumBufs[k]; n.connect(dG); n.start(t + swingDt);
         }
       });
+    }
+
+    if (!mutes.bass && drumSeq.bass[s16]) {
+      const bIdx = Math.max(0, Math.min(3, parseInt(drumSeq.bass[s16].slice(2)) - 1));
+      if (bassNoteBufs[bIdx]) {
+        const bn = off.createBufferSource(); bn.buffer = bassNoteBufs[bIdx]; bn.connect(bassG); bn.start(t + swingDt); bn.stop(t + swingDt + sixteenthSec * 3.6);
+      }
     }
 
     if (!mutes.dj && drumSeq.djfx[s16]) {
