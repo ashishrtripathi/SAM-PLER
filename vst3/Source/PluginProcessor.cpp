@@ -49,7 +49,37 @@ juce::AudioProcessorValueTreeState::ParameterLayout SamPlerAudioProcessor::creat
     p.push_back(std::make_unique<juce::AudioParameterBool>("autoFills",     "Auto Drum Fills",true));
     p.push_back(std::make_unique<juce::AudioParameterBool>("autoRests",     "Auto Drum Rests",true));
     p.push_back(std::make_unique<juce::AudioParameterBool>("syncHost",      "Host BPM Sync",  true));
+    p.push_back(std::make_unique<juce::AudioParameterChoice>("playbackMode", "Playback Mode",
+                                                             juce::StringArray { "Full Arrangement", "Sample Only" }, 0));
     return { p.begin(), p.end() };
+}
+
+void SamPlerAudioProcessor::setPlaybackMode(PlaybackMode m)
+{
+    if (auto* param = apvts.getParameter("playbackMode"))
+        param->setValueNotifyingHost(m == PlaybackMode::SampleOnly ? 1.0f : 0.0f);
+
+    if (m == PlaybackMode::SampleOnly && seqPlaying.load())
+    {
+        std::lock_guard<std::mutex> lock(audioDataMutex);
+        for (auto& v : voices)
+            if (v.active && (v.bank == 'D' || v.bank == 'S'))
+                v.active = false;
+        djState.active = false;
+        stopState.active = false;
+    }
+
+    std::lock_guard<std::mutex> g(metaMutex);
+    statusText = (m == PlaybackMode::SampleOnly)
+        ? "PLAYBACK MODE: SAMPLE ONLY (CHOPS SOLO · MUTES PRESERVED)"
+        : "PLAYBACK MODE: FULL ARRANGEMENT";
+}
+
+SamPlerAudioProcessor::PlaybackMode SamPlerAudioProcessor::getPlaybackMode() const
+{
+    if (auto* raw = apvts.getRawParameterValue("playbackMode"))
+        return (raw->load() > 0.5f) ? PlaybackMode::SampleOnly : PlaybackMode::FullArrangement;
+    return PlaybackMode::FullArrangement;
 }
 
 void SamPlerAudioProcessor::loadDefaultBoomBapDrums()
@@ -777,10 +807,16 @@ void SamPlerAudioProcessor::triggerAutoDrumFillStepLocked(int fillVariant, int s
 
 void SamPlerAudioProcessor::triggerPadFromUI(PadToken token)
 {
+    const bool suppressAccomp = isSampleOnlyMode() && seqPlaying.load();
+    if (!(suppressAccomp && (token.bank == 'D' || token.bank == 'S' || token.bank == 'X')))
     {
         std::lock_guard<std::mutex> lock(audioDataMutex);
         spawnVoiceLocked(token, 1.0f, -1);
     }
+
+    // Strictly separate live recording:
+    //   Sample A+B pads -> Sequencer 1 (Sample Chop Grid ONLY)
+    //   Drum / Bass / DJ FX pads -> Sequencer 2 (Drum/Bass/DJ Grid ONLY)
     if (seqRecording.load() && seqPlaying.load() && countInBeats.load() <= 0)
     {
         if (token.bank == 'A' || token.bank == 'B')
@@ -1110,6 +1146,9 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     }
     effectiveBpm.store(bpm);
 
+    const bool sampleOnlyMode = isSampleOnlyMode();
+    const bool suppressAccomp = sampleOnlyMode && seqPlaying.load();
+
     // Incoming MIDI notes C1..D#2 (36..51) trigger 16 active MPC pads!
     for (const auto meta : midiMessages)
     {
@@ -1122,8 +1161,26 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 const int padIdx = note - 36;
                 lastTriggeredPadSlot.store(padIdx);
                 const auto tok = getPadTokenForBankSlot(padIdx);
-                std::unique_lock<std::mutex> lk(audioDataMutex, std::try_to_lock);
-                if (lk.owns_lock()) spawnVoiceLocked(tok, msg.getFloatVelocity(), -1);
+                if (!(suppressAccomp && (tok.bank == 'D' || tok.bank == 'S' || tok.bank == 'X')))
+                {
+                    std::unique_lock<std::mutex> lk(audioDataMutex, std::try_to_lock);
+                    if (lk.owns_lock()) spawnVoiceLocked(tok, msg.getFloatVelocity(), -1);
+                }
+                if (seqRecording.load() && seqPlaying.load() && countInBeats.load() <= 0)
+                {
+                    std::unique_lock<std::mutex> glk(gridMutex, std::try_to_lock);
+                    if (glk.owns_lock())
+                    {
+                        if (tok.bank == 'A' || tok.bank == 'B')
+                            sampleGrids[static_cast<int>(getActiveSection())][(currentSampleStep.load() + 15) % 16] = tok;
+                        else if (tok.bank == 'D' && tok.index < 4)
+                            drumGrid[tok.index][(currentDrumStep.load() + 15) % 16] = true;
+                        else if (tok.bank == 'S' && tok.index >= 0 && tok.index < 4)
+                            bassGrid[(currentDrumStep.load() + 15) % 16] = tok.index + 1;
+                        else if (tok.bank == 'X' && tok.index >= 1 && tok.index <= 5)
+                            djGrid[(currentDrumStep.load() + 15) % 16] = static_cast<DjFxType>(tok.index);
+                    }
+                }
             }
         }
     }
@@ -1172,46 +1229,50 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
                 std::unique_lock<std::mutex> lk(audioDataMutex, std::try_to_lock);
                 if (lk.owns_lock())
                 {
-                    // 1. Sample A+B Chop Grid fires every 8th note (even 16th steps!)
+                    // 1. Sequencer 1: Sample A+B Chop Grid fires every 8th note (even 16th steps!)
                     if (totalSixteenthCounter % 2 == 0)
                     {
                         const auto tok = getSampleGridSlot(getActiveSection(), sStep);
                         spawnVoiceLocked(tok, 1.0f, tok.bank == 'A' ? static_cast<int>(eighthSamples * 1.08) : -1);
                     }
 
-                    // 2. Separate Drum Grid + Automatic Rotating Drum Fills + Optional Rests
-                    const bool isBar8BigFill = autoFills && ((barNum % 8) == 7);
-                    const bool isBar4SmallFill = autoFills && ((barNum % 4) == 3) && !isBar8BigFill;
-                    const bool isDrumRestHalf = autoRests && ((barNum % 16) == 5) && (dStep >= 8);
+                    // 2 & 3. Sequencer 2: Separate Drum + Bass + DJ FX Grid + Auto Drum Fills
+                    //        Suppressed cleanly in Sample Only mode without modifying saved mute states!
+                    if (!sampleOnlyMode)
+                    {
+                        const bool isBar8BigFill = autoFills && ((barNum % 8) == 7);
+                        const bool isBar4SmallFill = autoFills && ((barNum % 4) == 3) && !isBar8BigFill;
+                        const bool isDrumRestHalf = autoRests && ((barNum % 16) == 5) && (dStep >= 8);
 
-                    if (dStep == 0 && isBar4SmallFill)
-                        activeAutoFillVariant = (barNum / 4) % 8;
+                        if (dStep == 0 && isBar4SmallFill)
+                            activeAutoFillVariant = (barNum / 4) % 8;
 
-                    if (isBar8BigFill)
-                    {
-                        triggerAutoDrumFillStepLocked(0, dStep, true);
-                    }
-                    else if (isBar4SmallFill && dStep >= 8)
-                    {
-                        triggerAutoDrumFillStepLocked(activeAutoFillVariant, dStep, false);
-                    }
-                    else if (!isDrumRestHalf)
-                    {
-                        for (int lane = 0; lane < 4; ++lane)
+                        if (isBar8BigFill)
                         {
-                            if (getDrumGridStep(lane, dStep))
-                                spawnVoiceLocked({ 'D', lane }, (lane == HiHat && dStep % 2 == 1) ? 0.65f : 1.0f, -1);
+                            triggerAutoDrumFillStepLocked(0, dStep, true);
                         }
+                        else if (isBar4SmallFill && dStep >= 8)
+                        {
+                            triggerAutoDrumFillStepLocked(activeAutoFillVariant, dStep, false);
+                        }
+                        else if (!isDrumRestHalf)
+                        {
+                            for (int lane = 0; lane < 4; ++lane)
+                            {
+                                if (getDrumGridStep(lane, dStep))
+                                    spawnVoiceLocked({ 'D', lane }, (lane == HiHat && dStep % 2 == 1) ? 0.65f : 1.0f, -1);
+                            }
+                        }
+
+                        // Sequenced Playable Bass lane + DJ FX lane inside Sequencer 2
+                        const int bNote = getBassGridStep(dStep);
+                        if (bNote > 0)
+                            spawnVoiceLocked({ 'S', bNote - 1 }, 1.0f, static_cast<int>(sixteenthSamples * 3.6));
+
+                        const auto djFx = getDjGridStep(dStep);
+                        if (djFx != DjNone)
+                            triggerDjFxLocked(djFx, bpm);
                     }
-
-                    // 3. Sequenced Playable Bass lane + DJ FX lane inside the Drum Sequencer!
-                    const int bNote = getBassGridStep(dStep);
-                    if (bNote > 0)
-                        spawnVoiceLocked({ 'S', bNote - 1 }, 1.0f, static_cast<int>(sixteenthSamples * 3.6));
-
-                    const auto djFx = getDjGridStep(dStep);
-                    if (djFx != DjNone)
-                        triggerDjFxLocked(djFx, bpm);
                 }
                 ++totalSixteenthCounter;
             }
@@ -1252,13 +1313,30 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    // 1. Extract Pete Rock Filtered Bass from raw Sample A BEFORE high-passing Sample A, then mix in playable Bass Pads!
-    renderPeteRockBass(tempABuf, tempBassBuf);
-    const float bPadLvl = apvts.getRawParameterValue("bassLevel")->load();
-    for (int c = 0; c < 2; ++c)
-        tempBassBuf.addFrom(c, 0, padBassBuf, c, 0, numSamples, bPadLvl);
+    // Effective mutes: Sample Only mode suppresses Bass, Drums, and DJ FX during playback
+    // without touching the user's saved M SAMPLES / M BASS / M DRUMS / M DJ FX mute toggles!
+    const bool muteSamples  = apvts.getRawParameterValue("muteSamples")->load() > 0.5f;
+    const bool muteBass     = apvts.getRawParameterValue("muteBass")->load() > 0.5f;
+    const bool muteDrums    = apvts.getRawParameterValue("muteDrums")->load() > 0.5f;
+    const bool muteDj       = apvts.getRawParameterValue("muteDj")->load() > 0.5f;
+    const bool effMuteBass  = muteBass  || suppressAccomp;
+    const bool effMuteDrums = muteDrums || suppressAccomp;
+    const bool effMuteDj    = muteDj    || suppressAccomp;
+    const float aLvl = apvts.getRawParameterValue("sampleALevel")->load();
+    const float dLvl = apvts.getRawParameterValue("drumLevel")->load();
 
-    // 2. High-pass Sample A gently at 95 Hz so Pete Rock bass owns low end cleanly
+    // 1. Extract Pete Rock Filtered Bass from raw Sample A BEFORE high-passing Sample A, then mix in playable Bass Pads!
+    if (!effMuteBass)
+    {
+        renderPeteRockBass(tempABuf, tempBassBuf);
+        const float bPadLvl = apvts.getRawParameterValue("bassLevel")->load();
+        for (int c = 0; c < 2; ++c)
+            tempBassBuf.addFrom(c, 0, padBassBuf, c, 0, numSamples, bPadLvl);
+    }
+
+    // 2. High-pass Sample A gently at 95 Hz in Full Arrangement so Pete Rock bass owns low end cleanly
+    //    (in Sample Only playback, let Sample A play full-range naturally!)
+    if (!suppressAccomp)
     {
         juce::dsp::AudioBlock<float> aBlk(tempABuf);
         juce::dsp::ProcessContextReplacing<float> aCtx(aBlk);
@@ -1269,15 +1347,8 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     renderStabFilters(tempBBuf);
 
     // 4. Render Classic Vinyl DJ Scratches into tempDjBuf
-    renderDjScratch(tempDjBuf, bpm);
-
-    // Combine music (Samples + Bass) so Quick Record Stop brakes the musical record cleanly!
-    const bool muteSamples = apvts.getRawParameterValue("muteSamples")->load() > 0.5f;
-    const bool muteBass    = apvts.getRawParameterValue("muteBass")->load() > 0.5f;
-    const bool muteDrums   = apvts.getRawParameterValue("muteDrums")->load() > 0.5f;
-    const bool muteDj      = apvts.getRawParameterValue("muteDj")->load() > 0.5f;
-    const float aLvl = apvts.getRawParameterValue("sampleALevel")->load();
-    const float dLvl = apvts.getRawParameterValue("drumLevel")->load();
+    if (!effMuteDj)
+        renderDjScratch(tempDjBuf, bpm);
 
     const float chokeRel = static_cast<float>(std::exp(-1.0 / (currentSampleRate * 0.14)));
     const float kickRel  = static_cast<float>(std::exp(-1.0 / (currentSampleRate * 0.085)));
@@ -1288,20 +1359,21 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     {
         currentChokeGain = 1.0f - (1.0f - currentChokeGain) * chokeRel;
         currentKickDuck  = 1.0f - (1.0f - currentKickDuck) * kickRel;
-        const float djDuck = (djState.active && !muteDj) ? 0.68f : 1.0f;
+        const float kickDuck = suppressAccomp ? 1.0f : currentKickDuck;
+        const float djDuck   = (djState.active && !effMuteDj) ? 0.68f : 1.0f;
         for (int c = 0; c < 2; ++c)
         {
             float m = 0.0f;
             if (!muteSamples)
-                m += (tempABuf.getSample(c, i) * aLvl * currentChokeGain + tempBBuf.getSample(c, i)) * currentKickDuck * djDuck;
-            if (!muteBass)
-                m += tempBassBuf.getSample(c, i) * currentKickDuck;
+                m += (tempABuf.getSample(c, i) * aLvl * currentChokeGain + tempBBuf.getSample(c, i)) * kickDuck * djDuck;
+            if (!effMuteBass)
+                m += tempBassBuf.getSample(c, i) * kickDuck;
             musicMix.setSample(c, i, m);
         }
     }
 
     // Apply real Technics SL-1200 Quick Record Stop brake onto the playing music!
-    if (!muteDj) applyQuickRecordStop(musicMix);
+    if (!effMuteDj) applyQuickRecordStop(musicMix);
 
     // Final stereo sum + soft analog master limiter
     for (int i = 0; i < numSamples; ++i)
@@ -1317,8 +1389,8 @@ void SamPlerAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         for (int c = 0; c < 2; ++c)
         {
             float out = musicMix.getSample(c, i) + clickVal;
-            if (!muteDrums) out += tempDrumBuf.getSample(c, i) * dLvl;
-            if (!muteDj)    out += tempDjBuf.getSample(c, i);
+            if (!effMuteDrums) out += tempDrumBuf.getSample(c, i) * dLvl;
+            if (!effMuteDj)    out += tempDjBuf.getSample(c, i);
             buffer.setSample(c, i, std::tanh(out));
         }
     }
@@ -1364,6 +1436,7 @@ void SamPlerAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         for (int i = 0; i < 16; ++i) djs.add(juce::String(static_cast<int>(djGrid[i])));
         xml->setAttribute("djgrid", djs.joinIntoString(","));
     }
+    xml->setAttribute("playbackMode", static_cast<int>(getPlaybackMode()));
     copyXmlToBinary(*xml, destData);
 }
 
@@ -1372,6 +1445,12 @@ void SamPlerAudioProcessor::setStateInformation(const void* data, int sizeInByte
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    if (xml->hasAttribute("playbackMode"))
+    {
+        const int pm = juce::jlimit(0, 1, xml->getIntAttribute("playbackMode", 0));
+        if (auto* param = apvts.getParameter("playbackMode"))
+            param->setValueNotifyingHost(pm == 1 ? 1.0f : 0.0f);
+    }
 
     {
         std::lock_guard<std::mutex> g(gridMutex);

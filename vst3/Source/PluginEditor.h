@@ -22,6 +22,7 @@ public:
 private:
     void timerCallback() override;
     void refreshPadLabels();
+    void refreshPlaybackModeUi();
     void refreshSampleGrid();
     void refreshDrumDjGrid();
     void openFileChooser(int slotType); // 0=SongA, 1=SongB, 2=Drums, 3=ScratchVocal
@@ -29,9 +30,11 @@ private:
     SamPlerAudioProcessor& proc;
     SamPlerAudioProcessor::PadToken selectedBrush { 'B', 0 };
     std::array<int, 16> padFlashTicks {};
+    bool lastSampleOnlyState = false;
 
-    // Transport & Global Toggles
+    // Transport, Playback Mode Segmented Toggle & Global Toggles
     juce::TextButton playBtn { "PLAY" }, recBtn { "REC PADS" }, stopBtn { "STOP" };
+    juce::TextButton modeFullBtn { "FULL ARR" }, modeSampleBtn { "SAMPLE ONLY" };
     juce::ToggleButton chkHostSync { "DAW Sync" }, chkAutoFills { "Auto Fills" }, chkAutoRests { "Rests" };
 
     // 4-Slot Audio Loaders
@@ -69,6 +72,7 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     juce::Rectangle<int> dropZoneA, dropZoneB, dropZoneDrums, dropZoneVocal, lcdArea;
+    juce::Rectangle<int> padRouteArea, sampleSeqCard, drumSeqCard;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SamPlerAudioProcessorEditor)
 };

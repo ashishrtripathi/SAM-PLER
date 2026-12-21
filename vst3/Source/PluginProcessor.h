@@ -8,8 +8,9 @@
 class SamPlerAudioProcessor : public juce::AudioProcessor
 {
 public:
-    enum class BankMode  { DrumsBassDj = 0, MixAB = 1, AllA = 2, DjFx = 3 };
-    enum class SectionId { VerseA = 0, VerseB = 1, Hook = 2, Breakdown = 3 };
+    enum class BankMode     { DrumsBassDj = 0, MixAB = 1, AllA = 2, DjFx = 3 };
+    enum class SectionId    { VerseA = 0, VerseB = 1, Hook = 2, Breakdown = 3 };
+    enum class PlaybackMode { FullArrangement = 0, SampleOnly = 1 };
 
     enum DrumLane { Kick = 0, Snare = 1, HiHat = 2, Clap = 3, TomHi = 4, TomMid = 5, TomLow = 6, NumDrumHits = 7 };
     enum DjFxType { DjNone = 0, DjBaby = 1, DjChirp = 2, DjTransform = 3, DjCrab = 4, DjStop = 5 };
@@ -100,6 +101,11 @@ public:
 
     void setActiveSection(SectionId s) { activeSection.store(static_cast<int>(s)); }
     SectionId getActiveSection() const { return static_cast<SectionId>(activeSection.load()); }
+
+    // Sequencing Playback Mode (Full Arrangement vs Sample Only — preserves saved mutes)
+    void setPlaybackMode(PlaybackMode m);
+    PlaybackMode getPlaybackMode() const;
+    bool isSampleOnlyMode() const { return getPlaybackMode() == PlaybackMode::SampleOnly; }
 
     // Sample Chop Grid (4 sections x 16 eighth-note steps = 2 bars)
     PadToken getSampleGridSlot(SectionId sec, int step) const;

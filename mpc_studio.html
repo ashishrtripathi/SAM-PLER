@@ -32,6 +32,27 @@
   button.mute-btn.muted { background: #991b1b; border-color: var(--red); color: #fff; box-shadow: 0 0 10px rgba(239,68,68,0.45); }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
 
+  /* PLAYBACK MODE SEGMENTED CONTROL */
+  .mode-seg { display: inline-flex; background: #0d1017; border: 1px solid #394258; border-radius: 7px; padding: 2px; gap: 2px; }
+  .mode-btn { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 4px 9px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+  .mode-btn:hover { color: var(--text); background: #1d2433; border-color: transparent; }
+  .mode-btn.active-full { background: var(--cyan); color: #041924; border-color: var(--cyan); box-shadow: 0 0 10px rgba(56,189,248,0.35); }
+  .mode-btn.active-sample { background: var(--amber); color: #161002; border-color: var(--amber); box-shadow: 0 0 10px rgba(245,158,11,0.4); }
+
+  /* SEPARATE SEQUENCER VISUAL STYLING */
+  .seq-card-samples { border-left: 4px solid var(--amber); }
+  .seq-card-groove { border-left: 4px solid var(--green); transition: opacity 0.14s, border-color 0.14s; }
+  .seq-card-groove.seq-bypassed { border-left-color: #475569; }
+  .seq-card-groove.seq-bypassed .drum-seq-wrap { opacity: 0.42; }
+  .seq-badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+  .seq-badge.sample-badge { background: rgba(245,158,11,0.16); color: var(--amber); border: 1px solid rgba(245,158,11,0.5); }
+  .seq-badge.groove-badge { background: rgba(16,185,129,0.16); color: var(--green); border: 1px solid rgba(16,185,129,0.5); }
+  .seq-badge.bypassed-badge { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid var(--amber); }
+  .route-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; padding: 5px 8px; border-radius: 6px; margin-bottom: 8px; background: #0d1017; border: 1px solid var(--border); }
+  .route-bar.route-seq1 { border-color: rgba(245,158,11,0.55); color: var(--amber); }
+  .route-bar.route-seq2 { border-color: rgba(16,185,129,0.55); color: var(--green); }
+  .route-bar.route-split { border-color: rgba(168,85,247,0.55); color: #d8b4fe; }
+
   /* MUTE STRIP */
   .mixer-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #0d1017; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
   .mixer-label { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0.06em; margin-right: 4px; }
@@ -144,6 +165,10 @@
       <button id="playBtn" class="play">▶ Play Loop</button>
       <button id="recBtn" class="rec">● REC Pads</button>
       <button id="stopBtn">■ Stop</button>
+      <div class="mode-seg" role="group" aria-label="Sequencing Playback Mode" title="Switch playback between Full Arrangement and Sample Only (keeps saved mute buttons intact)">
+        <button id="modeFullBtn" class="mode-btn active-full" data-mode="full" aria-pressed="true">Full Arrangement</button>
+        <button id="modeSampleBtn" class="mode-btn" data-mode="sample_only" aria-pressed="false">Sample Only</button>
+      </div>
       <label style="font-size:11px;color:var(--muted);">BPM <input type="number" id="bpmInput" min="60" max="170" step="0.1" /></label>
     </div>
   </div>
@@ -169,16 +194,15 @@
         <div class="card-h">
           <span>16 MPC PADS (Keys: 1-4 · Q-R · A-F · Z-V)</span>
           <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button class="bank-btn active" data-bank="jam">Drums+Bass+DJ</button>
-            <button class="bank-btn" data-bank="mix">A+B Mix</button>
-            <button class="bank-btn" data-bank="a">All A</button>
-            <button class="bank-btn" data-bank="dj">Stabs+DJ</button>
+            <button class="bank-btn" data-bank="mix" title="Sample A+B Chops -> Sequencer 1">A+B Mix</button>
+            <button class="bank-btn" data-bank="a" title="All 16 Sample A Chops -> Sequencer 1">All A</button>
+            <button class="bank-btn active" data-bank="jam" title="Drums + Bass + DJ FX -> Sequencer 2">Drums+Bass+DJ</button>
+            <button class="bank-btn" data-bank="dj" title="Stabs -> Seq 1, Bass/DJ -> Seq 2">Stabs+DJ</button>
           </div>
         </div>
+        <div class="route-bar route-seq2" id="padRouteBadge"></div>
         <div class="pads-grid" id="padsGrid"></div>
-        <div class="hint">
-          <strong>Drums + Bass + Scratch FX on ONE page:</strong> Bottom row <code>Z-V</code> = Kick/Snare/Hat/Clap · <code>A-F</code> = 4 Bass notes · <code>Q-R</code> = Record Stop + Toms · Top row <code>1-4</code> = Baby/Chirp/Xfrm/Crab! In <strong>● REC</strong> mode, every hit quantizes right into its sequencer row.
-        </div>
+        <div class="hint" id="padBankHint"></div>
       </div>
 
       <div class="card">
@@ -245,10 +269,14 @@
         </div>
       </div>
 
-      <!-- 16-STEP INTERMINGLED SAMPLE CHOP GRID -->
-      <div class="card">
+      <!-- SEQUENCER 1: 16-STEP INTERMINGLED SAMPLE CHOP GRID (STRICTLY SEPARATE FROM DRUMS/BASS/DJ) -->
+      <div class="card seq-card-samples" id="sampleSeqCard">
         <div class="card-h">
-          <span>Sample A+B Chop Grid (2 Bars · Brush: <strong id="brushBadge" style="color:#fff;">B1</strong> · Right-Click = Rest)</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="color:var(--amber);">SEQUENCER 1 · SAMPLE A+B CHOP GRID</span>
+            <span class="seq-badge sample-badge">2 BARS · SAMPLE PADS ONLY</span>
+            <span>Brush: <strong id="brushBadge" style="color:#fff;">B1</strong> · R-Click = Rest</span>
+          </div>
           <div style="display:flex;gap:5px;">
             <button id="undoBtn">Undo</button>
             <button id="clearBtn">Clear</button>
@@ -263,10 +291,13 @@
         <div class="seq-grid" id="seqGrid"></div>
       </div>
 
-      <!-- SEPARATE 16-STEP DRUM + BASS + DJ FX SEQUENCER -->
-      <div class="card">
+      <!-- SEQUENCER 2: SEPARATE 16-STEP DRUM + BASS + DJ FX SEQUENCER -->
+      <div class="card seq-card-groove" id="drumSeqCard">
         <div class="card-h">
-          <span>Separate Drum, Bass &amp; DJ FX Sequencer (1 Bar · 16th-Note Grid · Click BASS/DJ FX to Cycle, Right-Click Clears)</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="color:var(--green);">SEQUENCER 2 · DRUM, BASS &amp; DJ FX SEQUENCER</span>
+            <span id="drumSeqStateBadge" class="seq-badge groove-badge">ACTIVE · FULL ARRANGEMENT</span>
+          </div>
           <div style="display:flex;gap:5px;">
             <button id="presetBoomBapBtn">Boom Bap</button>
             <button id="clearDrumsBtn">Clear All</button>
@@ -278,7 +309,7 @@
           <button id="copyBotBtn" class="accent">📋 Copy All Settings for Bot (3-Min Master)</button>
         </div>
         <div class="hint">
-          Drums &amp; DJ scratches run on their own 16th-note sequencer independently of the Sample Chops. Turn on <strong>Auto Drum Fills</strong> to cycle 8 rotating boom-bap fills every 4th bar + a big chorus fill on bar 8.
+          Strictly separate from Sample Chops (Sequencer 1). Runs on its own 16th-note grid (click BASS/DJ FX to cycle, right-click clears). Switch top transport to <strong>Sample Only</strong> anytime to audition or record sample chops solo without altering your saved mute buttons.
         </div>
       </div>
     </div>
@@ -309,8 +340,17 @@ let selectedPadToken = 'B1';
 let patterns = JSON.parse(JSON.stringify(PRELOAD.patterns));
 let undoStack = [];
 
-// Mute states
+// Mute states & Sequencing Playback Mode ('full' | 'sample_only')
 const mutes = { samples: false, bass: false, drums: false, dj: false };
+let playbackMode = 'full';
+
+function isSampleToken(tok) {
+  return /^([AB]\d+|-)$/i.test(String(tok || ''));
+}
+
+function isAccompSuppressed() {
+  return isPlaying && playbackMode === 'sample_only';
+}
 
 // Separate 16-step (1 bar = 16 sixteenth notes) Drum + Bass + DJ FX Sequencer
 const BASS_CYCLE = ['', 'BS1', 'BS2', 'BS3', 'BS4'];
@@ -585,12 +625,56 @@ function applyMutes() {
   const t = ctx.currentTime;
   const volStab = (+document.getElementById('sldVol').value) / 100;
   const volDj = (+document.getElementById('sldDj').value) / 100;
+  const sup = isAccompSuppressed();
   aMasterGain.gain.setTargetAtTime(mutes.samples ? 0.0 : 0.90, t, 0.008);
   stabGain.gain.setTargetAtTime(mutes.samples ? 0.0 : volStab, t, 0.008);
-  bassBusGain.gain.setTargetAtTime(mutes.bass ? 0.0 : 0.78, t, 0.008);
-  drumBusGain.gain.setTargetAtTime(mutes.drums ? 0.0 : 0.90, t, 0.008);
-  djBusGain.gain.setTargetAtTime(mutes.dj ? 0.0 : volDj, t, 0.008);
+  bassBusGain.gain.setTargetAtTime((mutes.bass || sup) ? 0.0 : 0.78, t, 0.008);
+  drumBusGain.gain.setTargetAtTime((mutes.drums || sup) ? 0.0 : 0.90, t, 0.008);
+  djBusGain.gain.setTargetAtTime((mutes.dj || sup) ? 0.0 : volDj, t, 0.008);
 }
+
+function setPlaybackMode(mode) {
+  playbackMode = (mode === 'sample_only') ? 'sample_only' : 'full';
+  const isSampleOnly = playbackMode === 'sample_only';
+
+  const fullBtn = document.getElementById('modeFullBtn');
+  const sampBtn = document.getElementById('modeSampleBtn');
+  fullBtn.classList.toggle('active-full', !isSampleOnly);
+  fullBtn.setAttribute('aria-pressed', String(!isSampleOnly));
+  sampBtn.classList.toggle('active-sample', isSampleOnly);
+  sampBtn.setAttribute('aria-pressed', String(isSampleOnly));
+
+  const drumCard = document.getElementById('drumSeqCard');
+  const badge = document.getElementById('drumSeqStateBadge');
+  drumCard.classList.toggle('seq-bypassed', isSampleOnly);
+  badge.className = isSampleOnly ? 'seq-badge bypassed-badge' : 'seq-badge groove-badge';
+  badge.textContent = isSampleOnly ? 'BYPASSED · SAMPLE ONLY' : 'ACTIVE · FULL ARRANGEMENT';
+
+  if (ctx) {
+    if (isSampleOnly && isPlaying) {
+      [activeBassSource, activeBassPadSource].forEach(s => { if (s) { try { s.stop(); } catch {} } });
+      activeBassSource = activeBassPadSource = null;
+      document.querySelectorAll('.dstep').forEach(el => el.classList.remove('playing'));
+      document.getElementById('barBadge').textContent = `BAR ${barCount + 1} / 8 · SAMPLE ONLY`;
+    }
+    applyMutes();
+    if (!isSampleOnly && isPlaying && bassBuf && !mutes.bass) {
+      const eighthSec = (60.0 / bpm) / 2.0;
+      const offsetSec = (sampleStepIdx * eighthSec) % bassBuf.duration;
+      const remSec = Math.max(0.05, bassBuf.duration - offsetSec);
+      if (activeBassSource) { try { activeBassSource.stop(); } catch {} }
+      const bs = ctx.createBufferSource();
+      bs.buffer = bassBuf;
+      bs.connect(bassBusGain);
+      bs.start(ctx.currentTime, offsetSec, remSec);
+      activeBassSource = bs;
+    }
+  }
+  setLcd(isSampleOnly ? 'PLAYBACK MODE: SAMPLE ONLY (CHOPS SOLO · MUTES PRESERVED)' : 'PLAYBACK MODE: FULL ARRANGEMENT');
+}
+
+document.getElementById('modeFullBtn').onclick = () => setPlaybackMode('full');
+document.getElementById('modeSampleBtn').onclick = () => setPlaybackMode('sample_only');
 
 function wireMute(btnId, key) {
   const btn = document.getElementById(btnId);
@@ -625,7 +709,7 @@ function updateFilters() {
   if (stabGain) stabGain.gain.setTargetAtTime(mutes.samples ? 0 : vol, ctx.currentTime, 0.01);
   if (stabWet) stabWet.gain.setTargetAtTime(room, ctx.currentTime, 0.01);
   if (stabDry) stabDry.gain.setTargetAtTime(1.0 - room * 0.5, ctx.currentTime, 0.01);
-  if (djBusGain) djBusGain.gain.setTargetAtTime(mutes.dj ? 0 : djVol, ctx.currentTime, 0.01);
+  if (djBusGain) djBusGain.gain.setTargetAtTime((mutes.dj || isAccompSuppressed()) ? 0 : djVol, ctx.currentTime, 0.01);
 }
 ['sldHpf','sldLpf','sldVol','sldRoom','sldChoke','sldDj'].forEach(id => document.getElementById(id).oninput = updateFilters);
 document.getElementById('resetFilterBtn').onclick = () => {
@@ -713,7 +797,7 @@ function renderScratchBuffer(audioCtx, fxCode, beatSec) {
 function triggerDjFx(fxCode, when = null, targetCtx = null, destNode = null) {
   const c = targetCtx || ctx;
   const dest = destNode || djBusGain;
-  if (!c || !fxCode || (!targetCtx && mutes.dj)) return;
+  if (!c || !fxCode || (!targetCtx && (mutes.dj || isAccompSuppressed()))) return;
   const t = when ?? c.currentTime;
   const beatSec = 60.0 / bpm;
 
@@ -781,8 +865,8 @@ function triggerToken(tok, when = null, durLimit = null) {
     if (durLimit) src.stop(t + durLimit);
     activeASource = src;
 
-    // Live Pete Rock Filtered Bass derived directly from Sample A if no dedicated bassBuf
-    if (!bassBuf && !mutes.bass) {
+    // Live Pete Rock Filtered Bass derived directly from Sample A if no dedicated bassBuf (suppressed in Sample Only playback)
+    if (!bassBuf && !mutes.bass && !isAccompSuppressed()) {
       if (activeBassSource) { try { activeBassSource.stop(t); } catch {} }
       const bsrc = ctx.createBufferSource(); bsrc.buffer = buf;
       bsrc.connect(bassLpf);
@@ -864,36 +948,38 @@ async function hitPad(padIndex) {
   const p = pads[padIndex];
   if (!p) return;
   flashPad(padIndex);
-  if (p.tok.startsWith('A') || (p.tok.startsWith('B') && !p.tok.startsWith('BS') && !p.tok.startsWith('BB')) || p.tok === '-') {
+  if (isSampleToken(p.tok)) {
     selectedPadToken = p.tok;
     document.getElementById('brushBadge').textContent = selectedPadToken;
     renderPads();
   }
   triggerToken(p.tok);
 
-  // LIVE QUANTIZED RECORDING: Sample hits -> Sample Grid; Drum/Bass/DJ hits -> Drum/Bass/DJ Sequencer!
+  // STRICT SEPARATION ON LIVE RECORDING:
+  //   Sample A+B pads -> Sequencer 1 (Sample Chop Grid ONLY)
+  //   Drum / Bass / DJ FX pads -> Sequencer 2 (Drum/Bass/DJ Grid ONLY)
   if (isRecording && isPlaying && countInLeft <= 0) {
-    if (p.tok.startsWith('A') || (p.tok.startsWith('B') && !p.tok.startsWith('BS') && !p.tok.startsWith('BB'))) {
+    if (isSampleToken(p.tok)) {
       const targetSlot = (sampleStepIdx + 15) % 16;
       pushUndo();
       patterns[currentSec][targetSlot] = p.tok;
       renderGrid();
-      setLcd(`● REC SAMPLE ${p.tok} -> STEP ${targetSlot + 1}`);
+      setLcd(`● REC SEQ 1 SAMPLE ${p.tok} -> STEP ${targetSlot + 1}`);
     } else if (['kick','snare','hihat','clap'].includes(p.tok)) {
       const target16 = (step16 + 15) % 16;
       drumSeq[p.tok][target16] = 1;
       renderDrumSeq();
-      setLcd(`● REC DRUM ${p.tok.toUpperCase()} -> 16th #${target16 + 1}`);
+      setLcd(`● REC SEQ 2 DRUM ${p.tok.toUpperCase()} -> 16th #${target16 + 1}${playbackMode === 'sample_only' ? ' (SAMPLE ONLY)' : ''}`);
     } else if (['BS1','BS2','BS3','BS4'].includes(p.tok)) {
       const target16 = (step16 + 15) % 16;
       drumSeq.bass[target16] = p.tok;
       renderDrumSeq();
-      setLcd(`● REC BASS ${p.tok} -> 16th #${target16 + 1}`);
+      setLcd(`● REC SEQ 2 BASS ${p.tok} -> 16th #${target16 + 1}${playbackMode === 'sample_only' ? ' (SAMPLE ONLY)' : ''}`);
     } else if (['BBY','CHR','XFR','CRB','STP'].includes(p.tok)) {
       const target16 = (step16 + 15) % 16;
       drumSeq.djfx[target16] = p.tok;
       renderDrumSeq();
-      setLcd(`● REC DJ FX ${p.tok} -> 16th #${target16 + 1}`);
+      setLcd(`● REC SEQ 2 DJ FX ${p.tok} -> 16th #${target16 + 1}${playbackMode === 'sample_only' ? ' (SAMPLE ONLY)' : ''}`);
     }
   }
 }
@@ -901,6 +987,21 @@ async function hitPad(padIndex) {
 function renderPads() {
   const grid = document.getElementById('padsGrid');
   const pads = getBankPads();
+  const routeBar = document.getElementById('padRouteBadge');
+  const hintEl = document.getElementById('padBankHint');
+  if (currentBank === 'mix' || currentBank === 'a') {
+    routeBar.className = 'route-bar route-seq1';
+    routeBar.innerHTML = '<span>REC TARGET → SEQUENCER 1 (SAMPLE CHOP GRID)</span><span>SAMPLES ONLY</span>';
+    hintEl.innerHTML = '<strong>Sample Chop Pads (Sequencer 1):</strong> Click or press <code>1-4 / Q-R / A-F / Z-V</code> to audition chops and set your paint brush. In <strong>● REC</strong> mode, hits record exclusively into the Sample Chop Grid.';
+  } else if (currentBank === 'jam') {
+    routeBar.className = 'route-bar route-seq2';
+    routeBar.innerHTML = '<span>REC TARGET → SEQUENCER 2 (DRUM / BASS / DJ FX)</span><span>GROOVE ONLY</span>';
+    hintEl.innerHTML = '<strong>Unified Drums + Bass + Scratch FX (Sequencer 2):</strong> <code>Z-V</code> Kick/Snare/Hat/Clap · <code>A-F</code> 4 Bass notes · <code>Q-R</code> Record Stop + Toms · <code>1-4</code> Baby/Chirp/Xfrm/Crab. Never overwrites your Sample Chop Grid.';
+  } else {
+    routeBar.className = 'route-bar route-split';
+    routeBar.innerHTML = '<span>SPLIT TARGET → B1-B8: SEQ 1 · BASS/DJ: SEQ 2</span><span>AUTO-SEPARATED</span>';
+    hintEl.innerHTML = '<strong>Stabs + DJ Bank:</strong> Top rows <code>Q-R / 1-4</code> (Sample B Stabs) record into <strong>Sequencer 1</strong>; bottom rows <code>Z-V / A-F</code> (DJ FX + Bass) record into <strong>Sequencer 2</strong>.';
+  }
   grid.innerHTML = '';
   for (const padIndex of MPC_LAYOUT) {
     const p = pads[padIndex];
@@ -1088,14 +1189,15 @@ function schedule16th(s16, bIdx, sampIdx, time, sixteenthSec) {
   }
 
   const eighthSec = sixteenthSec * 2.0;
+  const sampleOnly = (playbackMode === 'sample_only');
 
-  // 1) SAMPLE CHOP SEQUENCER (fires on every 8th note = even 16th steps!)
+  // 1) SEQUENCER 1: SAMPLE CHOP SEQUENCER (fires on every 8th note = even 16th steps!)
   if (s16 % 2 === 0) {
     const tok = patterns[currentSec][sampIdx];
     triggerToken(tok, time, eighthSec * 1.15);
 
-    // 2-bar Pete Rock filtered bass loop (when embedded)
-    if (sampIdx === 0 && bassBuf) {
+    // 2-bar Pete Rock filtered bass loop (only in Full Arrangement mode)
+    if (!sampleOnly && sampIdx === 0 && bassBuf) {
       if (activeBassSource) { try { activeBassSource.stop(time); } catch {} }
       const bs = ctx.createBufferSource(); bs.buffer = bassBuf;
       bs.connect(bassBusGain); bs.start(time); bs.stop(time + eighthSec * 16);
@@ -1104,6 +1206,7 @@ function schedule16th(s16, bIdx, sampIdx, time, sixteenthSec) {
 
     const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
     setTimeout(() => {
+      if (!isPlaying) return;
       document.querySelectorAll('.step').forEach((el, idx) => el.classList.toggle('playing', idx === sampIdx));
     }, delayMs);
   }
@@ -1113,7 +1216,16 @@ function schedule16th(s16, bIdx, sampIdx, time, sixteenthSec) {
     playClick(time, s16 === 0);
   }
 
-  // 2) SEPARATE DRUM & DJ FX SEQUENCER (16th notes with subtle boom-bap swing on odd 16ths)
+  // 2) SEQUENCER 2: SEPARATE DRUM, BASS & DJ FX SEQUENCER (suppressed cleanly in Sample Only mode!)
+  const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
+  if (sampleOnly) {
+    setTimeout(() => {
+      document.querySelectorAll('.dstep').forEach(el => el.classList.remove('playing'));
+      document.getElementById('barBadge').textContent = `BAR ${bIdx + 1} / 8 · SAMPLE ONLY`;
+    }, delayMs);
+    return;
+  }
+
   const swingDt = (s16 % 2 === 1) ? sixteenthSec * 0.14 : 0.0;
   const autoFills = document.getElementById('chkAutoFills').checked;
   const allowRests = document.getElementById('chkRests').checked;
@@ -1144,11 +1256,11 @@ function schedule16th(s16, bIdx, sampIdx, time, sixteenthSec) {
   if (fxCode) triggerDjFx(fxCode, time);
 
   // Highlight active 16th column & Bar status
-  const delayMs = Math.max(0, (time - ctx.currentTime) * 1000);
   const barStatus = isBigFillBar && s16 >= 8 ? `BAR ${bIdx + 1}/8 · BIG FILL` :
                     isSmallFillBar && s16 >= 12 ? `BAR ${bIdx + 1}/8 · FILL #${(fillCursor % 8) + 1}` :
                     isRestWindow ? `BAR ${bIdx + 1}/8 · DRUM REST` : `BAR ${bIdx + 1} / 8`;
   setTimeout(() => {
+    if (!isPlaying || playbackMode === 'sample_only') return;
     document.querySelectorAll('.dstep').forEach(el => el.classList.toggle('playing', +el.dataset.dstep === s16));
     document.getElementById('barBadge').textContent = barStatus;
   }, delayMs);
@@ -1181,9 +1293,11 @@ async function startPlay(rec = false) {
   countInLeft = rec ? 4 : 0;
   step16 = 0; barCount = 0; sampleStepIdx = 0;
   nextTickTime = ctx.currentTime + 0.05;
+  applyMutes();
+  const modeTag = playbackMode === 'sample_only' ? 'SAMPLE ONLY' : 'FULL ARR';
   document.getElementById('playBtn').textContent = '⏸ Playing';
   document.getElementById('recBtn').classList.toggle('recording', rec);
-  setLcd(rec ? '● REC ARMED — 4-BEAT COUNT-IN...' : `PLAYING ${currentSec.toUpperCase()} · ${bpm} BPM`);
+  setLcd(rec ? `● REC ARMED [${modeTag}] — 4-BEAT COUNT-IN...` : `PLAYING ${currentSec.toUpperCase()} [${modeTag}] · ${bpm} BPM`);
   scheduler();
 }
 
@@ -1192,10 +1306,11 @@ function stopPlay() {
   if (timerId) clearTimeout(timerId);
   [activeASource, activeBSource, activeBassSource, activeBassPadSource].forEach(s => { if (s) { try { s.stop(); } catch {} } });
   activeASource = activeBSource = activeBassSource = activeBassPadSource = null;
+  applyMutes();
   document.getElementById('playBtn').textContent = '▶ Play Loop';
   document.getElementById('recBtn').classList.remove('recording');
   document.querySelectorAll('.step, .dstep').forEach(el => el.classList.remove('playing'));
-  document.getElementById('barBadge').textContent = 'BAR 1 / 8';
+  document.getElementById('barBadge').textContent = playbackMode === 'sample_only' ? 'BAR 1 / 8 · SAMPLE ONLY' : 'BAR 1 / 8';
   setLcd(`STOPPED · ${bpm} BPM · ${PRELOAD.key}`);
 }
 
@@ -1441,7 +1556,8 @@ function bufferToWavBlob(abuf) {
 
 document.getElementById('exportWavBtn').onclick = async () => {
   await initAudio();
-  setLcd('RENDERING 2-BAR WAV LOOP...');
+  const sampleOnly = (playbackMode === 'sample_only');
+  setLcd(sampleOnly ? 'RENDERING 2-BAR SAMPLE-ONLY WAV LOOP...' : 'RENDERING 2-BAR WAV LOOP...');
   const sixteenthSec = (60.0 / bpm) / 4.0;
   const eighthSec = sixteenthSec * 2.0;
   const totalSec = sixteenthSec * 32;
@@ -1452,10 +1568,10 @@ document.getElementById('exportWavBtn').onclick = async () => {
   const bL = off.createBiquadFilter(); bL.type = 'lowpass'; bL.frequency.value = +document.getElementById('sldLpf').value;
   const bG = off.createGain(); bG.gain.value = mutes.samples ? 0 : (+document.getElementById('sldVol').value / 100);
   bH.connect(bL); bL.connect(bG); bG.connect(off.destination);
-  const dG = off.createGain(); dG.gain.value = mutes.drums ? 0 : 0.88; dG.connect(off.destination);
-  const djG = off.createGain(); djG.gain.value = mutes.dj ? 0 : (+document.getElementById('sldDj').value / 100); djG.connect(off.destination);
+  const dG = off.createGain(); dG.gain.value = (mutes.drums || sampleOnly) ? 0 : 0.88; dG.connect(off.destination);
+  const djG = off.createGain(); djG.gain.value = (mutes.dj || sampleOnly) ? 0 : (+document.getElementById('sldDj').value / 100); djG.connect(off.destination);
   const bassF = off.createBiquadFilter(); bassF.type = 'lowpass'; bassF.frequency.value = 145;
-  const bassG = off.createGain(); bassG.gain.value = mutes.bass ? 0 : 0.76;
+  const bassG = off.createGain(); bassG.gain.value = (mutes.bass || sampleOnly) ? 0 : 0.76;
   bassF.connect(bassG); bassG.connect(off.destination);
   const chokeDepth = (+document.getElementById('sldChoke').value) / 100;
 
@@ -1471,7 +1587,7 @@ document.getElementById('exportWavBtn').onclick = async () => {
         if (buf) {
           const n = off.createBufferSource(); n.buffer = buf; n.connect(aG); n.start(t); n.stop(t + eighthSec * 1.05);
           aG.gain.setValueAtTime(0.90, t);
-          if (!bassBuf && !mutes.bass) {
+          if (!bassBuf && !mutes.bass && !sampleOnly) {
             const bn = off.createBufferSource(); bn.buffer = buf; bn.connect(bassF); bn.start(t); bn.stop(t + eighthSec * 1.05);
           }
         }
@@ -1484,7 +1600,7 @@ document.getElementById('exportWavBtn').onclick = async () => {
       }
     }
 
-    if (!mutes.drums) {
+    if (!sampleOnly && !mutes.drums) {
       ['kick','snare','hihat','clap'].forEach(k => {
         if (drumSeq[k][s16] && drumBufs[k]) {
           const n = off.createBufferSource(); n.buffer = drumBufs[k]; n.connect(dG); n.start(t + swingDt);
@@ -1492,25 +1608,25 @@ document.getElementById('exportWavBtn').onclick = async () => {
       });
     }
 
-    if (!mutes.bass && drumSeq.bass[s16]) {
+    if (!sampleOnly && !mutes.bass && drumSeq.bass[s16]) {
       const bIdx = Math.max(0, Math.min(3, parseInt(drumSeq.bass[s16].slice(2)) - 1));
       if (bassNoteBufs[bIdx]) {
         const bn = off.createBufferSource(); bn.buffer = bassNoteBufs[bIdx]; bn.connect(bassG); bn.start(t + swingDt); bn.stop(t + swingDt + sixteenthSec * 3.6);
       }
     }
 
-    if (!mutes.dj && drumSeq.djfx[s16]) {
+    if (!sampleOnly && !mutes.dj && drumSeq.djfx[s16]) {
       triggerDjFx(drumSeq.djfx[s16], t, off, djG);
     }
   }
 
-  if (!mutes.bass && bassBuf) {
+  if (!sampleOnly && !mutes.bass && bassBuf) {
     const bn = off.createBufferSource(); bn.buffer = bassBuf; bn.connect(bassG); bn.start(0);
   }
 
   const rendered = await off.startRendering();
   const url = URL.createObjectURL(bufferToWavBlob(rendered));
-  const a = document.createElement('a'); a.href = url; a.download = `${PRELOAD.slug}_${currentSec}_v2_loop.wav`; a.click();
+  const a = document.createElement('a'); a.href = url; a.download = `${PRELOAD.slug}_${currentSec}${sampleOnly ? '_sample_only' : ''}_v2_loop.wav`; a.click();
   setLcd(`EXPORTED ${a.download}!`);
 };
 
@@ -1519,6 +1635,7 @@ document.getElementById('copyBotBtn').onclick = async () => {
   const out = {
     project: PRELOAD.slug,
     bpm,
+    playback_mode: playbackMode,
     mutes,
     auto_fills: document.getElementById('chkAutoFills').checked,
     drum_rests: document.getElementById('chkRests').checked,
